@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Calendar Generator</title>
+<style>
+  :root{
+    --bg:#0e1116;
+    --panel:#161b23;
+    --panel-2:#1b212c;
+    --line:#262e3a;
+    --ink:#e9edf3;
+    --muted:#98a2b3;
+    --gold:#e0aa3e;
+    --gold-soft:#f2c96b;
+    --gold-ink:#191104;
+    --field:#10141b;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+    font-size:15px;
+    line-height:1.45;
+  }
+  button,[role="button"],select,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  button{cursor:pointer;font:inherit}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+  .wrap{width:100%;padding:12px 14px 28px}
+  header.top{
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;
+    padding:4px 2px 14px;
+  }
+  header.top h1{
+    margin:0;font-size:24px;font-weight:700;letter-spacing:.2px;
+  }
+  header.top h1 .gold{color:var(--gold)}
+  header.top p{margin:0;color:var(--muted);font-size:13.5px}
+
+  .layout{
+    display:grid;
+    grid-template-columns:330px minmax(0,1fr);
+    gap:14px;
+    align-items:start;
+  }
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr}
+  }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+  }
+  .panel h2{
+    margin:0 0 12px;font-size:12px;font-weight:700;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--gold);
+  }
+  .group{margin-bottom:18px}
+  .group:last-child{margin-bottom:0}
+  label.flabel{
+    display:block;font-size:12.5px;font-weight:600;color:var(--muted);
+    margin:0 0 6px;letter-spacing:.04em;
+  }
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  input[type="number"],select{
+    width:100%;
+    background:var(--field);
+    border:1px solid var(--line);
+    border-radius:8px;
+    color:var(--ink);
+    padding:8px 10px;
+    font:inherit;font-size:15px;
+  }
+  input[type="number"]:focus,select:focus{border-color:var(--gold);outline:none}
+
+  .seg{
+    display:flex;background:var(--field);
+    border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px;
+  }
+  .seg button{
+    flex:1;border:0;background:transparent;color:var(--muted);
+    border-radius:6px;padding:7px 6px;font-size:13.5px;font-weight:600;
+    min-height:2.25rem;
+  }
+  .seg button[aria-pressed="true"]{
+    background:var(--gold);color:var(--gold-ink);
+  }
+  .seg button:not([aria-pressed="true"]):hover{color:var(--ink)}
+
+  .styles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .style-btn{
+    border:1px solid var(--line);background:var(--panel-2);
+    border-radius:8px;padding:9px 10px;text-align:left;color:var(--ink);
+    min-height:3.4rem;
+  }
+  .style-btn .sname{display:block;font-size:13.5px;font-weight:700}
+  .style-btn .ssub{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+  .style-btn .strip{display:flex;gap:4px;margin-top:7px}
+  .style-btn .strip i{display:block;width:16px;height:8px;border-radius:2px}
+  .style-btn[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+
+  .swatches{display:flex;gap:10px;flex-wrap:wrap}
+  .swatch{
+    width:38px;height:38px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.18);
+    padding:0;min-height:38px;
+  }
+  .swatch[aria-pressed="true"]{
+    border-color:var(--gold);
+    box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--gold);
+  }
+  .accent-name{font-size:12.5px;color:var(--muted);margin-top:6px}
+
+  .file-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .file-btn{
+    display:inline-flex;align-items:center;gap:6px;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 12px;font-size:13.5px;font-weight:600;
+    min-height:2.25rem;cursor:pointer;
+  }
+  .file-btn:hover{border-color:var(--gold)}
+  .file-name{font-size:12.5px;color:var(--muted);word-break:break-all}
+  input[type="file"]{
+    width:100%;background:var(--field);
+    border:1px dashed var(--line);border-radius:8px;
+    padding:8px;color:var(--muted);font-size:13.5px;min-height:2.75rem;
+  }
+  input[type="file"]::file-selector-button{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    border-radius:6px;padding:8px 12px;font-weight:600;cursor:pointer;
+    margin-right:10px;font:inherit;font-size:13.5px;min-height:2.25rem;
+  }
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+  .dl-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .dl{
+    border-radius:8px;border:1px solid var(--line);
+    padding:10px;font-weight:700;font-size:14.5px;min-height:2.9rem;
+  }
+  .dl.primary{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
+  .dl.primary:hover{background:var(--gold-soft)}
+  .dl.secondary{background:var(--panel-2);color:var(--ink)}
+  .dl.secondary:hover{border-color:var(--gold)}
+  .size-info{font-size:12.5px;color:var(--muted);margin-top:8px}
+
+  .stage{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:14px;
+  }
+  .stage-head{
+    display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;
+    margin-bottom:10px;
+  }
+  .stage-head .t{font-size:16px;font-weight:700}
+  .stage-head .s{font-size:12.5px;color:var(--muted)}
+  .canvas-frame{
+    background:#0a0d11;border:1px solid var(--line);border-radius:8px;
+    padding:10px;display:flex;justify-content:center;
+  }
+  canvas#preview{max-width:100%;height:auto;display:block;border-radius:2px}
+
+  .meta{
+    margin-top:14px;background:var(--panel);
+    border:1px solid var(--line);border-radius:var(--radius);padding:16px;
+  }
+  .meta h2{
+    margin:0 0 10px;font-size:12px;font-weight:700;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--gold);
+  }
+  .meta .mrow{margin-bottom:12px}
+  .meta .mrow:last-child{margin-bottom:0}
+  .meta .mlabel{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.04em;margin-bottom:4px}
+  .meta .mval{
+    font-size:14.5px;background:var(--field);border:1px solid var(--line);
+    border-radius:8px;padding:9px 11px;word-break:break-word;
+  }
+  .meta .mval.kw{font-size:13.5px;color:#c9d2de}
+  .copy-btn{
+    margin-top:6px;background:var(--panel-2);border:1px solid var(--line);
+    color:var(--ink);border-radius:7px;padding:6px 12px;font-size:12.5px;font-weight:600;
+    min-height:2.25rem;
+  }
+  .copy-btn:hover{border-color:var(--gold)}
+
+  #selftest-output{
+    display:none;white-space:pre-wrap;word-break:break-word;
+    background:#0a0d11;border:1px solid var(--gold);border-radius:8px;
+    color:#b8f0c0;padding:14px;margin:14px 0 0;font-size:13px;
+  }
+  footer.note{color:var(--muted);font-size:12.5px;padding:14px 2px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <h1>Calendar <span class="gold">Generator</span></h1>
+    <p>Print-ready monthly &amp; full-year calendars — 300 DPI exports for stock.</p>
+  </header>
+
+  <div class="layout">
+
+    <!-- ============ CONTROLS ============ -->
+    <section class="panel" aria-label="Calendar controls">
+      <h2>Controls</h2>
+
+      <div class="group">
+        <div class="row2">
+          <div>
+            <label class="flabel" for="yearInput">Year (1900–2100)</label>
+            <input type="number" id="yearInput" min="1900" max="2100" step="1" value="2027" />
+          </div>
+          <div>
+            <label class="flabel" for="monthSelect">Month</label>
+            <select id="monthSelect"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="group">
+        <span class="flabel" id="viewLabel">View</span>
+        <div class="seg" role="group" aria-labelledby="viewLabel">
+          <button type="button" id="viewSingle" aria-pressed="true">Single Month</button>
+          <button type="button" id="viewYear" aria-pressed="false">Full Year</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <span class="flabel" id="weekLabel">Week starts on</span>
+        <div class="seg" role="group" aria-labelledby="weekLabel">
+          <button type="button" id="weekSun" aria-pressed="true">Sunday</button>
+          <button type="button" id="weekMon" aria-pressed="false">Monday</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <span class="flabel" id="styleLabel">Style</span>
+        <div class="styles" role="group" aria-labelledby="styleLabel" id="styleGrid"></div>
+      </div>
+
+      <div class="group">
+        <span class="flabel" id="accentLabel">Accent colour</span>
+        <div class="swatches" role="group" aria-labelledby="accentLabel" id="swatches"></div>
+        <div class="accent-name" id="accentName"></div>
+      </div>
+
+      <div class="group">
+        <span class="flabel" id="headerLabel">Header area</span>
+        <div class="seg" role="group" aria-labelledby="headerLabel">
+          <button type="button" id="hdrGradient" aria-pressed="true">Gradient</button>
+          <button type="button" id="hdrPhoto" aria-pressed="false">Photo</button>
+          <button type="button" id="hdrNone" aria-pressed="false">None</button>
+        </div>
+        <div style="margin-top:10px">
+          <label class="flabel" for="photoInput">Header photo file</label>
+          <input type="file" id="photoInput" accept="image/*" />
+          <div class="file-name" id="photoName" style="margin-top:5px">No photo chosen</div>
+        </div>
+        <div class="hint">The photo is cover-fitted into the header band. With no photo, the Photo option falls back to the gradient.</div>
+      </div>
+
+      <div class="group">
+        <label class="flabel" for="sizeSelect">Export size</label>
+        <select id="sizeSelect"></select>
+        <div class="size-info" id="sizeInfo"></div>
+      </div>
+
+      <div class="group">
+        <div class="dl-row">
+          <button type="button" class="dl primary" id="dlPng">Download PNG</button>
+          <button type="button" class="dl secondary" id="dlJpg">Download JPG</button>
+        </div>
+        <div class="hint" id="dlStatus" role="status"></div>
+      </div>
+    </section>
+
+    <!-- ============ PREVIEW + METADATA ============ -->
+    <div>
+      <section class="stage" aria-label="Calendar preview">
+        <div class="stage-head">
+          <span class="t" id="stageTitle">January 2027</span>
+          <span class="s" id="stageSub"></span>
+        </div>
+        <div class="canvas-frame">
+          <canvas id="preview" width="1400" height="990"></canvas>
+        </div>
+        <pre id="selftest-output" aria-label="Self-test results"></pre>
+      </section>
+
+      <section class="meta" aria-label="Stock metadata suggestions">
+        <h2>Stock metadata suggestion</h2>
+        <div class="mrow">
+          <div class="mlabel">Suggested title</div>
+          <div class="mval" id="metaTitle"></div>
+          <button type="button" class="copy-btn" id="copyTitle">Copy title</button>
+        </div>
+        <div class="mrow">
+          <div class="mlabel">Suggested keywords</div>
+          <div class="mval kw" id="metaKeywords"></div>
+          <button type="button" class="copy-btn" id="copyKeywords">Copy keywords</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="note">Dates are calculated with the Gregorian calendar (leap years included). Exports render at the exact pixel size selected, at 300 DPI print scale.</footer>
+</div>
+
+<script>
+"use strict";
+
+/* ================= Date math (exposed for testing) ================= */
+function daysInMonth(y, m0) { return new Date(y, m0 + 1, 0).getDate(); }
+function firstDow(y, m0) { return new Date(y, m0, 1).getDay(); } // 0 = Sunday
+function buildGrid(y, m0, weekStart) {
+  var ws = (weekStart === 1) ? 1 : 0;
+  var blanks = (firstDow(y, m0) - ws + 7) % 7;
+  var dim = daysInMonth(y, m0);
+  var cells = [];
+  var i;
+  for (i = 0; i < blanks; i++) cells.push(null);
+  for (i = 1; i <= dim; i++) cells.push(i);
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
+window.CAL = { daysInMonth: daysInMonth, firstDow: firstDow, buildGrid: buildGrid };
+
+/* ================= Constants ================= */
+var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+var DOW_FULL = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+var DOW_SHORT = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
+var DOW_1 = ["S","M","T","W","T","F","S"];
+
+var STYLES = {
+  minimal: {
+    name: "Minimal Light", sub: "Clean sans, white ground",
+    bg: "#ffffff", ink: "#1d2431", muted: "#8b95a7", line: "#e4e8ef",
+    titleFont: "600", bodyFont: "'Segoe UI','Helvetica Neue',Arial,sans-serif",
+    titleFamily: "'Segoe UI','Helvetica Neue',Arial,sans-serif",
+    gridLines: true, centerNums: true, headerPad: true,
+    palettes: [
+      { hex: "#2563eb", name: "Royal Blue" },
+      { hex: "#0e9f6e", name: "Emerald" },
+      { hex: "#e0524d", name: "Coral Red" },
+      { hex: "#d97706", name: "Amber" },
+      { hex: "#334155", name: "Slate" }
+    ]
+  },
+  classic: {
+    name: "Classic Serif", sub: "Serif type, ruled lines",
+    bg: "#fdfaf1", ink: "#2e2a22", muted: "#9a8f78", line: "#ddd3ba",
+    titleFont: "700", bodyFont: "Georgia,'Times New Roman',serif",
+    titleFamily: "Georgia,'Times New Roman',serif",
+    gridLines: true, centerNums: true, classicRules: true,
+    palettes: [
+      { hex: "#8c2f39", name: "Burgundy" },
+      { hex: "#1f4e5f", name: "Deep Teal" },
+      { hex: "#a97b0f", name: "Antique Gold" },
+      { hex: "#3f5d45", name: "Forest" },
+      { hex: "#5b3a6e", name: "Plum" }
+    ]
+  },
+  dark: {
+    name: "Dark Modern", sub: "Charcoal ground, bold type",
+    bg: "#171a21", ink: "#f2f4f8", muted: "#8f99ab", line: "#2e3441",
+    titleFont: "700", bodyFont: "'Segoe UI','Helvetica Neue',Arial,sans-serif",
+    titleFamily: "'Segoe UI','Helvetica Neue',Arial,sans-serif",
+    gridLines: true, centerNums: true,
+    palettes: [
+      { hex: "#e8b34b", name: "Gold" },
+      { hex: "#4cc2ff", name: "Sky" },
+      { hex: "#ff7a7a", name: "Soft Red" },
+      { hex: "#5ee0a0", name: "Mint" },
+      { hex: "#c792ff", name: "Lilac" }
+    ]
+  },
+  floral: {
+    name: "Floral Accent", sub: "Soft ground, drawn blooms",
+    bg: "#fffdf8", ink: "#37332b", muted: "#a39a86", line: "#eee5d2",
+    titleFont: "700", bodyFont: "Georgia,'Times New Roman',serif",
+    titleFamily: "Georgia,'Times New Roman',serif",
+    gridLines: false, centerNums: true, floral: true,
+    palettes: [
+      { hex: "#d96c85", name: "Rose" },
+      { hex: "#7a9e43", name: "Leaf Green" },
+      { hex: "#dd9a44", name: "Marigold" },
+      { hex: "#6a8caf", name: "Cornflower" },
+      { hex: "#b565a7", name: "Orchid" }
+    ]
+  }
+};
+var STYLE_ORDER = ["minimal", "classic", "dark", "floral"];
+
+var SIZES_SINGLE = [
+  { id: "a4", label: "A4 Landscape — 3508 × 2480 px (300 DPI)", w: 3508, h: 2480 },
+  { id: "sq", label: "Square — 3000 × 3000 px (300 DPI)", w: 3000, h: 3000 }
+];
+var SIZES_YEAR = [
+  { id: "yr", label: "Full Year — 4960 × 3508 px (300 DPI)", w: 4960, h: 3508 }
+];
+
+/* ================= State ================= */
+var state = {
+  year: 2027,
+  month: 0,
+  view: "single",        // 'single' | 'year'
+  weekStart: 0,          // 0 Sunday, 1 Monday
+  style: "minimal",
+  accentIdx: 0,
+  header: "gradient",    // 'gradient' | 'photo' | 'none'
+  sizeId: "a4",
+  photo: null,           // HTMLImageElement or null
+  photoName: ""
+};
+
+/* ================= DOM ================= */
+function $(id) { return document.getElementById(id); }
+var yearInput = $("yearInput"), monthSelect = $("monthSelect"),
+    sizeSelect = $("sizeSelect"), sizeInfo = $("sizeInfo"),
+    preview = $("preview"), stageTitle = $("stageTitle"), stageSub = $("stageSub"),
+    metaTitle = $("metaTitle"), metaKeywords = $("metaKeywords"),
+    dlStatus = $("dlStatus");
+
+MONTHS.forEach(function (name, i) {
+  var o = document.createElement("option");
+  o.value = String(i); o.textContent = name;
+  monthSelect.appendChild(o);
+});
+monthSelect.value = "0";
+
+/* Style buttons */
+var styleGrid = $("styleGrid");
+STYLE_ORDER.forEach(function (key) {
+  var st = STYLES[key];
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "style-btn"; b.dataset.style = key;
+  b.setAttribute("aria-pressed", key === state.style ? "true" : "false");
+  var strip = st.palettes.map(function (p) {
+    return '<i style="background:' + p.hex + '"></i>';
+  }).join("");
+  b.innerHTML = '<span class="sname">' + st.name + '</span>' +
+                '<span class="ssub">' + st.sub + '</span>' +
+                '<span class="strip"><i style="background:' + st.bg + ';border:1px solid #3a4353"></i>' + strip + '</span>';
+  b.addEventListener("click", function () {
+    state.style = key; state.accentIdx = 0;
+    refreshStyleButtons(); buildSwatches(); render();
+  });
+  styleGrid.appendChild(b);
+});
+function refreshStyleButtons() {
+  var btns = styleGrid.querySelectorAll(".style-btn");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].setAttribute("aria-pressed", btns[i].dataset.style === state.style ? "true" : "false");
+  }
+}
+
+/* Accent swatches */
+var swatchBox = $("swatches"), accentName = $("accentName");
+function buildSwatches() {
+  swatchBox.innerHTML = "";
+  var st = STYLES[state.style];
+  st.palettes.forEach(function (p, i) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "swatch";
+    b.style.background = p.hex;
+    b.title = p.name; b.setAttribute("aria-label", "Accent colour " + p.name);
+    b.setAttribute("aria-pressed", i === state.accentIdx ? "true" : "false");
+    b.addEventListener("click", function () {
+      state.accentIdx = i; buildSwatches(); render();
+    });
+    swatchBox.appendChild(b);
+  });
+  accentName.textContent = st.palettes[state.accentIdx].name + " — " + st.palettes[state.accentIdx].hex.toUpperCase();
+}
+function accent() { return STYLES[state.style].palettes[state.accentIdx].hex; }
+
+/* ================= Colour helpers ================= */
+function hexToRgb(hex) {
+  var n = parseInt(hex.slice(1), 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+function shade(hex, amt) { // amt -100..100
+  var c = hexToRgb(hex), t = amt < 0 ? 0 : 255, p = Math.abs(amt) / 100;
+  function f(v) { return Math.round((t - v) * p + v); }
+  return "rgb(" + f(c.r) + "," + f(c.g) + "," + f(c.b) + ")";
+}
+function rgba(hex, a) {
+  var c = hexToRgb(hex);
+  return "rgba(" + c.r + "," + c.g + "," + c.b + "," + a + ")";
+}
+
+/* ================= Canvas drawing ================= */
+function drawCover(ctx, img, x, y, w, h) {
+  var ir = img.naturalWidth / img.naturalHeight, r = w / h, dw, dh, dx, dy;
+  if (ir > r) { dh = h; dw = h * ir; } else { dw = w; dh = w / ir; }
+  dx = x + (w - dw) / 2; dy = y + (h - dh) / 2;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.drawImage(img, dx, dy, dw, dh);
+  ctx.restore();
+}
+
+function drawFloralCluster(ctx, cx, cy, s, colA, colB) {
+  // One stylised bloom: 6 petals + centre, drawn with ellipses.
+  ctx.save();
+  ctx.translate(cx, cy);
+  var i;
+  ctx.fillStyle = colA;
+  for (i = 0; i < 6; i++) {
+    ctx.save();
+    ctx.rotate((Math.PI / 3) * i);
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.62, s * 0.30, s * 0.62, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = colB;
+  ctx.beginPath(); ctx.arc(0, 0, s * 0.30, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawHeaderBand(ctx, W, headerH, st, acc, titleMain, titleSub, opts) {
+  var mode = state.header;
+  var onDark = false;
+  if (mode === "gradient") {
+    var g = ctx.createLinearGradient(0, 0, W, headerH);
+    g.addColorStop(0, shade(acc, 8));
+    g.addColorStop(1, shade(acc, -32));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, headerH);
+    onDark = true;
+  } else if (mode === "photo" && state.photo) {
+    drawCover(ctx, state.photo, 0, 0, W, headerH);
+    var og = ctx.createLinearGradient(0, 0, W * 0.65, 0);
+    og.addColorStop(0, "rgba(8,10,14,0.55)");
+    og.addColorStop(1, "rgba(8,10,14,0.05)");
+    ctx.fillStyle = og;
+    ctx.fillRect(0, 0, W, headerH);
+    onDark = true;
+  } else if (mode === "photo") {
+    var g2 = ctx.createLinearGradient(0, 0, W, headerH);
+    g2.addColorStop(0, shade(acc, 8));
+    g2.addColorStop(1, shade(acc, -32));
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, W, headerH);
+    onDark = true;
+  }
+  // 'none': title sits directly on the page background.
+
+  var padX = W * 0.05;
+  var titleCol = onDark ? "#ffffff" : st.ink;
+  var subCol = onDark ? "rgba(255,255,255,0.82)" : st.muted;
+  ctx.textAlign = opts.center ? "center" : "left";
+  ctx.textBaseline = "middle";
+  var tx = opts.center ? W / 2 : padX;
+
+  if (st.floral && mode !== "none") {
+    drawFloralCluster(ctx, W - headerH * 0.52, headerH * 0.5, headerH * 0.30,
+      onDark ? "rgba(255,255,255,0.35)" : rgba(acc, 0.35), onDark ? "#ffffff" : acc);
+    drawFloralCluster(ctx, W - headerH * 1.25, headerH * 0.78, headerH * 0.17,
+      onDark ? "rgba(255,255,255,0.22)" : rgba(acc, 0.22), onDark ? "#ffffff" : acc);
+  }
+
+  ctx.fillStyle = titleCol;
+  ctx.font = st.titleFont + " " + Math.round(headerH * (opts.center ? 0.44 : 0.40)) + "px " + st.titleFamily;
+  ctx.fillText(titleMain, tx, headerH * (titleSub ? 0.40 : 0.52));
+  if (titleSub) {
+    ctx.fillStyle = subCol;
+    ctx.font = "600 " + Math.round(headerH * 0.13) + "px " + st.bodyFont;
+    ctx.fillText(titleSub.toUpperCase(), tx, headerH * 0.74);
+  }
+  if (mode === "none") {
+    ctx.fillStyle = acc;
+    ctx.fillRect(opts.center ? W / 2 - W * 0.03 : padX, headerH * 0.90, W * 0.06, Math.max(3, headerH * 0.022));
+  }
+  ctx.textAlign = "left";
+}
+
+function drawMonthGrid(ctx, x, y, w, h, yYear, m0, st, acc, opts) {
+  // opts: {mini:boolean}
+  var grid = buildGrid(yYear, m0, state.weekStart);
+  var rows = grid.length / 7;
+  var order = [];
+  var i;
+  for (i = 0; i < 7; i++) order.push((state.weekStart + i) % 7);
+
+  var dowH = opts.mini ? h * 0.10 : h * 0.075;
+  var cellW = w / 7;
+  var cellH = (h - dowH) / rows;
+
+  // Weekday header
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (i = 0; i < 7; i++) {
+    var dow = order[i];
+    var isWeekend = (dow === 0 || dow === 6);
+    ctx.fillStyle = isWeekend ? acc : st.muted;
+    ctx.font = "700 " + Math.round(dowH * (opts.mini ? 0.52 : 0.44)) + "px " + st.bodyFont;
+    ctx.fillText(opts.mini ? DOW_1[dow] : DOW_SHORT[dow], x + cellW * (i + 0.5), y + dowH * 0.5);
+  }
+  if (st.classicRules) {
+    ctx.fillStyle = st.ink;
+    ctx.fillRect(x, y + dowH - 2, w, 3);
+    ctx.fillRect(x, y + dowH + 3, w, 1);
+  } else if (!st.floral) {
+    ctx.fillStyle = acc;
+    ctx.fillRect(x, y + dowH - Math.max(2, h * 0.004), w, Math.max(2, h * 0.004));
+  }
+
+  var gy = y + dowH;
+  // Grid lines
+  if (st.gridLines) {
+    ctx.strokeStyle = st.line;
+    ctx.lineWidth = Math.max(1, h * 0.0016);
+    ctx.beginPath();
+    var r, c;
+    for (c = 0; c <= 7; c++) { ctx.moveTo(x + cellW * c, gy); ctx.lineTo(x + cellW * c, gy + cellH * rows); }
+    for (r = 0; r <= rows; r++) { ctx.moveTo(x, gy + cellH * r); ctx.lineTo(x + w, gy + cellH * r); }
+    ctx.stroke();
+  }
+
+  // Day numbers
+  for (i = 0; i < grid.length; i++) {
+    var d = grid[i];
+    if (d === null) {
+      if (st.floral) {
+        ctx.fillStyle = rgba(acc, 0.18);
+        ctx.beginPath();
+        ctx.arc(x + cellW * ((i % 7) + 0.5), gy + cellH * (Math.floor(i / 7) + 0.5), Math.max(2, cellH * 0.045), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      continue;
+    }
+    var dowOfDay = new Date(yYear, m0, d).getDay();
+    var weekend = (dowOfDay === 0 || dowOfDay === 6);
+    ctx.fillStyle = weekend ? acc : st.ink;
+    var fs = opts.mini ? cellH * 0.40 : cellH * 0.34;
+    ctx.font = (weekend ? "700 " : "500 ") + Math.round(fs) + "px " + st.bodyFont;
+    var nx = x + cellW * ((i % 7) + 0.5);
+    var ny = gy + cellH * (Math.floor(i / 7) + 0.5);
+    if (!st.centerNums) { nx = x + cellW * (i % 7) + cellW * 0.16; ny = gy + cellH * Math.floor(i / 7) + cellH * 0.24; ctx.textAlign = "left"; }
+    ctx.fillText(String(d), nx, ny);
+    if (!st.centerNums) ctx.textAlign = "center";
+  }
+  ctx.textAlign = "left";
+}
+
+function renderCalendar(canvas, W, H) {
+  canvas.width = W; canvas.height = H;
+  var ctx = canvas.getContext("2d");
+  var st = STYLES[state.style];
+  var acc = accent();
+
+  ctx.fillStyle = st.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  if (state.view === "single") {
+    var headerH = state.header === "none" ? H * 0.15 : H * 0.235;
+    drawHeaderBand(ctx, W, headerH, st, acc,
+      MONTHS[state.month] + " " + state.year,
+      state.weekStart === 1 ? "Week starts Monday" : "Week starts Sunday",
+      { center: false });
+    var padX = W * 0.05;
+    var gy = headerH + H * 0.035;
+    drawMonthGrid(ctx, padX, gy, W - padX * 2, H - gy - H * 0.045, state.year, state.month, st, acc, { mini: false });
+    if (st.floral) {
+      drawFloralCluster(ctx, W * 0.035, H * 0.965, H * 0.02, rgba(acc, 0.4), acc);
+      drawFloralCluster(ctx, W * 0.965, H * 0.965, H * 0.02, rgba(acc, 0.4), acc);
+    }
+  } else {
+    var bandH = state.header === "none" ? H * 0.10 : H * 0.135;
+    drawHeaderBand(ctx, W, bandH, st, acc,
+      String(state.year),
+      "Year calendar — twelve months",
+      { center: false });
+    var pad = W * 0.028, gapX = W * 0.022, gapY = H * 0.028;
+    var top = bandH + H * 0.022, bottom = H * 0.03;
+    var gridW = W - pad * 2, gridH = H - top - bottom;
+    var cellW = (gridW - gapX * 3) / 4, cellH = (gridH - gapY * 2) / 3;
+    for (var m = 0; m < 12; m++) {
+      var cx = pad + (m % 4) * (cellW + gapX);
+      var cy = top + Math.floor(m / 4) * (cellH + gapY);
+      ctx.fillStyle = acc;
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.font = st.titleFont + " " + Math.round(cellH * 0.085) + "px " + st.titleFamily;
+      ctx.fillStyle = st.ink;
+      ctx.fillText(MONTHS[m], cx, cy + cellH * 0.055);
+      ctx.fillStyle = acc;
+      ctx.fillRect(cx, cy + cellH * 0.115, cellW * 0.16, Math.max(2, cellH * 0.008));
+      drawMonthGrid(ctx, cx, cy + cellH * 0.15, cellW, cellH * 0.85, state.year, m, st, acc, { mini: true });
+    }
+  }
+  return canvas;
+}
+
+/* ================= Sizes / preview ================= */
+function currentSizes() { return state.view === "single" ? SIZES_SINGLE : SIZES_YEAR; }
+function currentSize() {
+  var list = currentSizes();
+  for (var i = 0; i < list.length; i++) if (list[i].id === state.sizeId) return list[i];
+  return list[0];
+}
+function rebuildSizeSelect() {
+  sizeSelect.innerHTML = "";
+  currentSizes().forEach(function (s) {
+    var o = document.createElement("option");
+    o.value = s.id; o.textContent = s.label;
+    sizeSelect.appendChild(o);
+  });
+  if (!currentSizes().some(function (s) { return s.id === state.sizeId; })) {
+    state.sizeId = currentSizes()[0].id;
+  }
+  sizeSelect.value = state.sizeId;
+}
+
+function render() {
+  var sz = currentSize();
+  var pw = 1400, ph = Math.round(1400 * sz.h / sz.w);
+  renderCalendar(preview, pw, ph);
+  var st = STYLES[state.style];
+  if (state.view === "single") {
+    stageTitle.textContent = MONTHS[state.month] + " " + state.year;
+  } else {
+    stageTitle.textContent = state.year + " — Full Year";
+  }
+  stageSub.textContent = st.name + " style · " + st.palettes[state.accentIdx].name +
+    " accent · Export " + sz.w + " × " + sz.h + " px";
+  sizeInfo.textContent = "Full-size export: " + sz.w + " × " + sz.h + " px at 300 DPI.";
+  updateMetadata();
+}
+
+/* ================= Metadata ================= */
+function updateMetadata() {
+  var st = STYLES[state.style];
+  var title, kws;
+  var base = ["calendar", "planner", "monthly planner", "wall calendar", "printable calendar",
+    "schedule", "organizer", "agenda", "dates", "year planner", "office planner",
+    "desk calendar", "planning", "reminder", "appointment", "time management"];
+  if (state.view === "single") {
+    var mn = MONTHS[state.month];
+    title = mn + " " + state.year + " Calendar — " + st.name + " Monthly Planner, Printable Wall Calendar";
+    kws = [mn.toLowerCase() + " " + state.year, mn.toLowerCase() + " calendar", "calendar " + state.year,
+      mn.toLowerCase() + " planner", String(state.year)].concat(base);
+  } else {
+    title = state.year + " Year Calendar — " + st.name + " Annual Wall Planner, All 12 Months on One Page";
+    kws = [state.year + " calendar", "year calendar " + state.year, "annual calendar",
+      "12 months calendar", "one page calendar", String(state.year)].concat(base);
+  }
+  // de-duplicate, keep order
+  var seen = {}, out = [];
+  kws.forEach(function (k) { if (!seen[k]) { seen[k] = 1; out.push(k); } });
+  metaTitle.textContent = title;
+  metaKeywords.textContent = out.join(", ");
+}
+
+function copyText(text, btn) {
+  function done() {
+    var old = btn.textContent;
+    btn.textContent = "Copied ✓";
+    setTimeout(function () { btn.textContent = old; }, 1600);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+  } else { fallback(); }
+  function fallback() {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { /* clipboard unavailable */ }
+    document.body.removeChild(ta);
+  }
+}
+$("copyTitle").addEventListener("click", function () { copyText(metaTitle.textContent, this); });
+$("copyKeywords").addEventListener("click", function () { copyText(metaKeywords.textContent, this); });
+
+/* ================= Downloads ================= */
+function downloadBlob(blob, filename) {
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+function fileBase() {
+  if (state.view === "single") {
+    return "calendar-" + MONTHS[state.month].toLowerCase() + "-" + state.year + "-" + state.sizeId;
+  }
+  return "calendar-year-" + state.year;
+}
+function exportAs(type) {
+  var sz = currentSize();
+  var off = document.createElement("canvas");
+  renderCalendar(off, sz.w, sz.h);
+  dlStatus.textContent = "Rendering " + sz.w + " × " + sz.h + " px…";
+  if (type === "png") {
+    off.toBlob(function (blob) {
+      if (blob) { downloadBlob(blob, fileBase() + ".png"); dlStatus.textContent = "PNG saved — " + sz.w + " × " + sz.h + " px."; }
+    }, "image/png");
+  } else {
+    off.toBlob(function (blob) {
+      if (blob) { downloadBlob(blob, fileBase() + ".jpg"); dlStatus.textContent = "JPG saved — " + sz.w + " × " + sz.h + " px."; }
+    }, "image/jpeg", 0.92);
+  }
+}
+$("dlPng").addEventListener("click", function () { exportAs("png"); });
+$("dlJpg").addEventListener("click", function () { exportAs("jpg"); });
+
+/* ================= Control wiring ================= */
+yearInput.addEventListener("change", function () {
+  var v = parseInt(yearInput.value, 10);
+  if (isNaN(v)) v = 2027;
+  v = Math.max(1900, Math.min(2100, v));
+  yearInput.value = String(v);
+  state.year = v; render();
+});
+yearInput.addEventListener("input", function () {
+  var v = parseInt(yearInput.value, 10);
+  if (!isNaN(v) && v >= 1900 && v <= 2100) { state.year = v; render(); }
+});
+monthSelect.addEventListener("change", function () {
+  state.month = parseInt(monthSelect.value, 10); render();
+});
+sizeSelect.addEventListener("change", function () {
+  state.sizeId = sizeSelect.value; render();
+});
+
+function segWire(btnA, btnB, onA, onB) {
+  btnA.addEventListener("click", function () {
+    btnA.setAttribute("aria-pressed", "true"); btnB.setAttribute("aria-pressed", "false"); onA();
+  });
+  btnB.addEventListener("click", function () {
+    btnB.setAttribute("aria-pressed", "true"); btnA.setAttribute("aria-pressed", "false"); onB();
+  });
+}
+segWire($("viewSingle"), $("viewYear"),
+  function () { state.view = "single"; rebuildSizeSelect(); render(); },
+  function () { state.view = "year"; rebuildSizeSelect(); render(); });
+segWire($("weekSun"), $("weekMon"),
+  function () { state.weekStart = 0; render(); },
+  function () { state.weekStart = 1; render(); });
+
+function headerWire(id, mode) {
+  $(id).addEventListener("click", function () {
+    state.header = mode;
+    ["hdrGradient", "hdrPhoto", "hdrNone"].forEach(function (h) {
+      $(h).setAttribute("aria-pressed", h === id ? "true" : "false");
+    });
+    render();
+  });
+}
+headerWire("hdrGradient", "gradient");
+headerWire("hdrPhoto", "photo");
+headerWire("hdrNone", "none");
+
+$("photoInput").addEventListener("change", function () {
+  var f = this.files && this.files[0];
+  if (!f) return;
+  state.photoName = f.name;
+  $("photoName").textContent = f.name;
+  var reader = new FileReader();
+  reader.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      state.photo = img;
+      if (state.header !== "photo") {
+        state.header = "photo";
+        ["hdrGradient", "hdrPhoto", "hdrNone"].forEach(function (h) {
+          $(h).setAttribute("aria-pressed", h === "hdrPhoto" ? "true" : "false");
+        });
+      }
+      render();
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(f);
+});
+
+/* ================= Init ================= */
+buildSwatches();
+rebuildSizeSelect();
+render();
+
+/* ================= Self-test (?selftest=1) ================= */
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  if (params.get("selftest") !== "1") return;
+  var out = $("selftest-output");
+  out.style.display = "block";
+  var lines = [];
+  var failures = 0;
+  function check(label, actual, expected) {
+    var ok = actual === expected;
+    if (!ok) failures++;
+    lines.push((ok ? "PASS" : "FAIL") + " " + label + " = " + actual + " (expected " + expected + ")");
+  }
+  check("daysInMonth Feb 2028", CAL.daysInMonth(2028, 1), 29);
+  check("daysInMonth Feb 2026", CAL.daysInMonth(2026, 1), 28);
+  check("daysInMonth Feb 1900", CAL.daysInMonth(1900, 1), 28);
+  check("daysInMonth Feb 2000", CAL.daysInMonth(2000, 1), 29);
+  check("firstDow 2027-01", CAL.firstDow(2027, 0), 5);
+  check("firstDow 2026-12", CAL.firstDow(2026, 11), 2);
+  check("firstDow 2028-02", CAL.firstDow(2028, 1), 2);
+  check("firstDow 1900-01", CAL.firstDow(1900, 0), 1);
+  check("firstDow 2100-12", CAL.firstDow(2100, 11), 3);
+  var g = CAL.buildGrid(2026, 11, 0);
+  var lead = 0;
+  while (lead < g.length && g[lead] === null) lead++;
+  var days = 0;
+  g.forEach(function (c) { if (c !== null) days++; });
+  check("Dec 2026 Sunday-start leading blanks", lead, 2);
+  check("Dec 2026 grid day count", days, 31);
+  lines.push(failures === 0 ? "ALL ASSERTIONS PASSED" : failures + " ASSERTION(S) FAILED");
+  out.textContent = lines.join("\n");
+
+  var sz = currentSize();
+  var off = document.createElement("canvas");
+  renderCalendar(off, sz.w, sz.h);
+  off.toBlob(function (blob) {
+    var n = blob ? blob.size : 0;
+    out.textContent += "\nINFO export canvas=" + sz.w + "x" + sz.h + " pngBytes=" + n;
+    document.title = "SELFTEST DONE";
+  }, "image/png");
+})();
+</script>
+</body>
+</html>
