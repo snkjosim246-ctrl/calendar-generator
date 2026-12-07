@@ -395,11 +395,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       <div class="export-wrap">
         <button type="button" class="dl primary" id="exportBtn" aria-haspopup="true">Export ▾</button>
         <div class="export-menu" id="exportMenu" hidden>
-          <button type="button" class="em-item strong" id="dlSet">⬇ Full Set — ZIP (36 files)</button>
-          <button type="button" class="em-item" id="dlSvg">Page SVG</button>
-          <button type="button" class="em-item" id="dlEps">Page EPS</button>
-          <button type="button" class="em-item" id="dlPng">Page PNG</button>
-          <button type="button" class="em-item" id="dlJpg">Page JPG</button>
+          <button type="button" class="em-item strong" id="dlSetEps">⬇ Adobe Stock — one EPS file (all 12 pages)</button>
+          <button type="button" class="em-item strong" id="dlSet">⬇ Save full set (12 pages, ZIP) — for Etsy / buyers</button>
+          <button type="button" class="em-item" id="dlSvg">This page only — SVG (single page)</button>
+          <button type="button" class="em-item" id="dlEps">This page only — EPS (single page)</button>
+          <button type="button" class="em-item" id="dlPng">This page only — PNG (single page)</button>
+          <button type="button" class="em-item" id="dlJpg">This page only — JPG (single page)</button>
         </div>
       </div>
     </div>
@@ -597,7 +598,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <div class="thumb-label" id="thumbLabel">Pages — tap a month to edit its page</div>
         <div class="set-grid" id="setGrid" aria-label="All 12 month pages"></div>
         <div class="ed-status">
-          <div class="hint" id="setStatus" role="status">ZIP contains 12 × SVG + 12 × EPS + 12 × PNG — one file per month page.</div>
+          <div class="hint" id="setStatus" role="status">For Adobe Stock: one EPS with all 12 pages on a single artboard. For Etsy / buyers: the ZIP set (12 × SVG + 12 × EPS + 12 × PNG).</div>
           <div class="hint" id="dlStatus" role="status"></div>
           <div class="hint" id="setNote" role="note"></div>
           <div class="eps-note"><strong>About text in files:</strong> SVG pages keep live, editable text (change the words in Canva, Illustrator or Inkscape). Most stock agencies require text converted to outlines in EPS submissions — open the file in Illustrator or Inkscape and use <strong>Type → Create Outlines</strong> (Illustrator) or <strong>Path → Object to Path</strong> (Inkscape) before uploading the EPS.</div>
@@ -2001,16 +2002,11 @@ function epsBlendPrim(p, target, t) {
   if (q.grad) q.grad = q.grad.map(function (st) { return [st[0], blend(st[1], target, t)]; });
   return q;
 }
-function buildPageEPS(m0) {
+function pageEPSLines(m0) {
+  /* The page's EPS body (no header / showpage), in page-local coordinates.
+     Shared by the per-page EPS and the one-artboard Adobe Stock set EPS. */
   var objs = buildPageObjects(m0);
-  var lines = [
-    "%!PS-Adobe-3.0 EPSF-3.0",
-    "%%BoundingBox: 0 0 " + PW + " " + PH,
-    "%%Title: " + (state.setTitle || artName()) + " - " + MONTHS[m0] + " " + state.year,
-    "%%Creator: Calendar Generator",
-    "%%Pages: 1",
-    "%%EndComments"
-  ];
+  var lines = [];
   var paper = pageColors().paper;
   objs.forEach(function (o) {
     var e = o.edit;
@@ -2038,10 +2034,70 @@ function buildPageEPS(m0) {
     if (moved) lines.push("grestore");
     if (clipR) lines.push("grestore");
   });
+  return lines;
+}
+function buildPageEPS(m0) {
+  var lines = [
+    "%!PS-Adobe-3.0 EPSF-3.0",
+    "%%BoundingBox: 0 0 " + PW + " " + PH,
+    "%%Title: " + (state.setTitle || artName()) + " - " + MONTHS[m0] + " " + state.year,
+    "%%Creator: Calendar Generator",
+    "%%Pages: 1",
+    "%%EndComments"
+  ];
+  var body = pageEPSLines(m0);
+  for (var i = 0; i < body.length; i++) lines.push(body[i]);
   lines.push("showpage");
   lines.push("%%EOF");
   return lines.join("\n") + "\n";
 }
+
+/* ============ Adobe Stock set EPS — all 12 pages on ONE artboard ============
+   Adobe Stock takes a calendar set as ONE vector asset, not a ZIP and not
+   12 uploads. This lays the 12 month pages out in a 4 × 3 grid on a single
+   artboard, each page wrapped in a labelled group, reusing the exact
+   per-page EPS body (same primitives, same text discipline). Sheet size:
+   5248 × 5502 units ≈ 28.9 MP of artboard, above Adobe's 15 MP minimum. */
+var SET_COLS = 4, SET_GAP = 48, SET_MARGIN = 72;
+function setSheetSize() {
+  var rows = Math.ceil(12 / SET_COLS);
+  return {
+    w: SET_MARGIN * 2 + SET_COLS * PW + (SET_COLS - 1) * SET_GAP,
+    h: SET_MARGIN * 2 + rows * PH + (rows - 1) * SET_GAP,
+    rows: rows
+  };
+}
+function buildSetEPS() {
+  var S = setSheetSize();
+  var lines = [
+    "%!PS-Adobe-3.0 EPSF-3.0",
+    "%%BoundingBox: 0 0 " + S.w + " " + S.h,
+    "%%Title: " + (state.setTitle || artName()) + " - Full Year Set " + state.year + " (12 pages on one artboard)",
+    "%%Creator: Calendar Generator",
+    "%%Pages: 1",
+    "%%EndComments"
+  ];
+  /* Neutral sheet behind the pages, so each page's own paper colour reads
+     as a separate page on the shared artboard. */
+  lines.push("0.87 0.87 0.87 setrgbcolor");
+  lines.push("newpath 0 0 " + S.w + " 0 " + S.w + " " + S.h + " 0 " + S.h + " closepath fill");
+  for (var m = 0; m < 12; m++) {
+    var col = m % SET_COLS, row = Math.floor(m / SET_COLS);
+    var x = SET_MARGIN + col * (PW + SET_GAP);
+    var y = S.h - SET_MARGIN - (row + 1) * PH - row * SET_GAP;
+    lines.push("%%BeginGroup: Page " + pad2(m + 1) + " - " + MONTHS[m] + " " + state.year);
+    lines.push("gsave");
+    lines.push(epsNum(x) + " " + epsNum(y) + " translate");
+    var body = pageEPSLines(m);
+    for (var i = 0; i < body.length; i++) lines.push(body[i]);
+    lines.push("grestore");
+    lines.push("%%EndGroup: Page " + pad2(m + 1) + " - " + MONTHS[m] + " " + state.year);
+  }
+  lines.push("showpage");
+  lines.push("%%EOF");
+  return lines.join("\n") + "\n";
+}
+function setEpsFileName() { return "calendar-" + state.year + "-full-set-adobe-stock.eps"; }
 
 /* ================= Raster renders (PNG/JPG from the vector page) ================= */
 function svgToRaster(svgStr, w, h, type) {
@@ -2082,20 +2138,36 @@ function buildSetZip() {
   if (!window.JSZip) return Promise.reject(new Error("ZIP library not loaded"));
   var zip = new JSZip();
   var sz = pngSize();
+  var missing = [];
   var chain = Promise.resolve();
-  var self = { zip: zip };
   for (var m = 0; m < 12; m++) {
     (function (mm) {
       chain = chain.then(function () {
-        zip.file(fileBase(mm) + ".svg", buildPageSVG(mm));
-        zip.file(fileBase(mm) + ".eps", buildPageEPS(mm));
-        return svgToRaster(buildPageSVG(mm), sz.w, sz.h, "png").then(function (blob) {
+        /* Each file is built independently: one month's failure must never
+           kill the whole set (the old chain did — one rejected PNG render
+           abandoned the ZIP entirely). Failures are collected and reported
+           honestly in the status line, never silently dropped. */
+        var svgStr = null;
+        try {
+          svgStr = buildPageSVG(mm);
+          zip.file(fileBase(mm) + ".svg", svgStr);
+        } catch (e) { missing.push(fileBase(mm) + ".svg"); }
+        try {
+          zip.file(fileBase(mm) + ".eps", buildPageEPS(mm));
+        } catch (e) { missing.push(fileBase(mm) + ".eps"); }
+        if (!svgStr) { missing.push(fileBase(mm) + ".png"); return null; }
+        return svgToRaster(svgStr, sz.w, sz.h, "png").then(function (blob) {
           if (blob) zip.file(fileBase(mm) + ".png", blob);
-        });
+          else missing.push(fileBase(mm) + ".png");
+        }).catch(function () { missing.push(fileBase(mm) + ".png"); });
       });
     })(m);
   }
-  return chain.then(function () { return zip.generateAsync({ type: "blob" }); });
+  return chain.then(function () {
+    return zip.generateAsync({ type: "blob" }).then(function (blob) {
+      return { blob: blob, missing: missing };
+    });
+  });
 }
 
 /* ================= DOM ================= */
@@ -2319,35 +2391,37 @@ $("dlJpg").addEventListener("click", function () {
     if (blob) { downloadBlob(blob, fileBase(state.month) + ".jpg"); dlStatus.textContent = "JPG saved — " + sz.w + " × " + sz.h + " px."; }
   }).catch(function () { dlStatus.textContent = "JPG render failed in this browser."; });
 });
+$("dlSetEps").addEventListener("click", function () {
+  var S = setSheetSize();
+  var mp = (S.w * S.h / 1000000).toFixed(1);
+  downloadBlob(new Blob([buildSetEPS()], { type: "application/postscript" }), setEpsFileName());
+  setStatus.textContent = "Adobe Stock set saved — " + setEpsFileName() + ": all 12 month pages on ONE artboard (" + S.w + " × " + S.h + ", " + mp + " MP), each page its own labelled group. Text is live in the EPS, exactly as in the per-page EPS — outline it before submission (see note above).";
+});
 $("dlSet").addEventListener("click", function () {
   var btn = this;
   btn.disabled = true;
-  if (window.JSZip) {
-    setStatus.textContent = "Building the full set — 36 files (12 SVG + 12 EPS + 12 PNG)…";
-    buildSetZip().then(function (blob) {
-      downloadBlob(blob, zipFileName());
-      setStatus.textContent = "Set saved — " + zipFileName() + " with 12 SVG + 12 EPS + 12 PNG pages.";
-    }).catch(function () {
-      setStatus.textContent = "ZIP build failed; falling back to separate downloads.";
-      downloadSetSeparately();
-    }).then(function () { btn.disabled = false; });
-  } else {
-    setStatus.textContent = "ZIP library could not be loaded — downloading the 24 vector files one by one instead (SVG + EPS for every month).";
-    downloadSetSeparately();
+  /* The full set is ALWAYS one single ZIP download. There is deliberately
+     NO fallback to separate per-file downloads: mobile browsers silently
+     keep only the first of many downloads, which is exactly how a user
+     ends up with just one page. If the ZIP cannot be built, nothing is
+     downloaded and the status says so honestly. */
+  if (!window.JSZip) {
+    setStatus.textContent = "The ZIP library is not available in this browser, so the set was NOT downloaded — no partial files were saved. Reload the page and try again, or use the single-page exports in this menu.";
     btn.disabled = false;
+    return;
   }
+  setStatus.textContent = "Building the full set — one ZIP with 36 files (12 SVG + 12 EPS + 12 PNG)…";
+  buildSetZip().then(function (res) {
+    downloadBlob(res.blob, zipFileName());
+    if (res.missing.length === 0) {
+      setStatus.textContent = "Set saved — " + zipFileName() + " with all 36 files: 12 SVG + 12 EPS + 12 PNG (one of each per month).";
+    } else {
+      setStatus.textContent = "Set saved — " + zipFileName() + ", but these files could not be built and are missing from it: " + res.missing.join(", ") + ". Run Save full set again to rebuild the complete set.";
+    }
+  }).catch(function () {
+    setStatus.textContent = "The ZIP could not be built in this browser — nothing was downloaded. Please try again; the single-page exports in this menu still work.";
+  }).then(function () { btn.disabled = false; });
 });
-function downloadSetSeparately() {
-  var i = 0;
-  function next() {
-    if (i >= 12) { setStatus.textContent = "Done — 12 SVG + 12 EPS files downloaded."; return; }
-    var m = i++;
-    downloadBlob(new Blob([buildPageSVG(m)], { type: "image/svg+xml;charset=utf-8" }), fileBase(m) + ".svg");
-    downloadBlob(new Blob([buildPageEPS(m)], { type: "application/postscript" }), fileBase(m) + ".eps");
-    setTimeout(next, 350);
-  }
-  next();
-}
 
 /* ================= Control wiring ================= */
 yearInput.addEventListener("change", function () {
