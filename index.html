@@ -129,6 +129,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--gold);
   }
   .accent-name{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .up-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .up-row .dl{cursor:pointer}
+  .up-row label.dl{margin:0}
   .hint{font-size:12px;color:var(--muted);margin-top:6px}
 
   .dl-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -256,7 +259,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   <section class="panel prompt-panel" aria-label="Prompt mode">
     <h2>✨ Prompt — one prompt, the whole year set</h2>
     <label class="flabel" for="promptText">Describe the calendar set you want</label>
-    <textarea id="promptText" rows="3" placeholder="e.g. A 2027 mountain calendar set called 'High Places', gold palette, week starts Monday"></textarea>
+    <textarea id="promptText" rows="3" placeholder="e.g. 2027 calendar, photo of mountains, #123abc and gold, big bold title, week starts Monday"></textarea>
     <div class="hint">No key needed: the app reads your words itself — year, month, theme, colours, background (dark / light / gradient) and font style are matched exactly, every time. Words it cannot match are listed honestly below the result.</div>
     <div class="prompt-row">
       <button type="button" class="dl primary" id="promptGo">Generate from prompt</button>
@@ -323,6 +326,24 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       </div>
 
       <div class="group">
+        <span class="flabel">Background photo (optional)</span>
+        <div class="up-row">
+          <label class="dl secondary">Upload a photo<input type="file" id="bgPhotoInput" accept="image/*" hidden /></label>
+          <button type="button" class="dl secondary" id="bgPhotoClear" hidden>Remove photo</button>
+        </div>
+        <div class="hint" id="bgPhotoStatus">No photo background. You can also write “photo of mountains” in the prompt above — the app fetches a free photo for you.</div>
+      </div>
+
+      <div class="group">
+        <span class="flabel">Your own font (optional)</span>
+        <div class="up-row">
+          <label class="dl secondary">Upload font (.ttf / .otf)<input type="file" id="fontInput" accept=".ttf,.otf" hidden /></label>
+          <button type="button" class="dl secondary" id="fontClear" hidden>Remove font</button>
+        </div>
+        <div class="hint" id="fontStatus">An uploaded font is used for the calendar text on screen, in PNG renders and inside downloaded SVGs. EPS files substitute a standard font — EPS cannot embed custom fonts.</div>
+      </div>
+
+      <div class="group">
         <label class="flabel" for="setTitleInput">Set title (optional)</label>
         <input type="text" id="setTitleInput" maxlength="60" placeholder="e.g. High Places" />
         <div style="margin-top:10px">
@@ -340,6 +361,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       <div class="group">
         <button type="button" class="dl primary wide" id="dlSet">⬇ Download Full Set (ZIP)</button>
         <div class="hint" id="setStatus" role="status">ZIP contains 12 × SVG + 12 × EPS + 12 × PNG — one file per month page.</div>
+        <div class="hint" id="setNote" role="note"></div>
       </div>
 
       <div class="group">
@@ -452,6 +474,46 @@ function gradLerp(stops, t) { // stops: [[offset, hex], ...] sorted
   }
   return stops[stops.length - 1][1];
 }
+function hexToHsl(hex) {
+  var c = hexToRgb(hex), r = c.r / 255, g = c.g / 255, b = c.b / 255;
+  var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
+  if (d) {
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    if (mx === r) h = ((g - b) / d + (g < b ? 6 : 0));
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+  return { h: h, s: s, l: l };
+}
+function hslToHex(h, s, l) {
+  h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+  var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, r, g, b;
+  if (h < 60) { r = c; g = x; b = 0; } else if (h < 120) { r = x; g = c; b = 0; }
+  else if (h < 180) { r = 0; g = c; b = x; } else if (h < 240) { r = 0; g = x; b = c; }
+  else if (h < 300) { r = x; g = 0; b = c; } else { r = c; g = 0; b = x; }
+  return rgbToHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
+}
+/* Shift a colour in HSL space: dl = lightness points (-100..100),
+   ds = saturation points. This is how the user's OWN colour becomes a
+   full working palette — nothing is ever swapped for a preset colour. */
+function hslShade(hex, dl, ds) {
+  var c = hexToHsl(hex);
+  return hslToHex(c.h, c.s + (ds || 0) / 100, c.l + (dl || 0) / 100);
+}
+function relLum(hex) {
+  var c = hexToRgb(hex);
+  return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+}
+/* Build the working palette from the user's own colour(s):
+   accent = his first colour VERBATIM, accent2 = his second colour
+   verbatim (or an HSL-darkened shade of the first when he gave one). */
+function paletteFromUserColours(colours, names) {
+  var accent = colours[0];
+  var accent2 = colours[1] || hslShade(accent, -18, 4);
+  var name = names && names.length ? names.join(" + ") : colours.map(function (h) { return h.toUpperCase(); }).join(" + ");
+  return { name: "Your colours · " + name, accent: accent, accent2: accent2, custom: true, userColours: colours.slice() };
+}
 
 /* ================= Seeded RNG (deterministic per page) ================= */
 function mulberry(seed) {
@@ -503,7 +565,11 @@ var FONTS = {
   elegant: { svg: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif", ps: "Times-Roman", psBold: "Times-Bold", psItalic: "Times-Italic" },
   classic: { svg: "'Times New Roman', Times, serif", ps: "Times-Roman", psBold: "Times-Bold", psItalic: "Times-Italic" },
   display: { svg: "'Arial Black', 'Archivo Black', 'Helvetica Neue', Arial, sans-serif", ps: "Helvetica-Bold", psBold: "Helvetica-Bold", psItalic: "Helvetica-BoldOblique" },
-  script:  { svg: "'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive", ps: "ZapfChancery-MediumItalic", psBold: "ZapfChancery-MediumItalic", psItalic: "ZapfChancery-MediumItalic" }
+  script:  { svg: "'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive", ps: "ZapfChancery-MediumItalic", psBold: "ZapfChancery-MediumItalic", psItalic: "ZapfChancery-MediumItalic" },
+  slab:    { svg: "Rockwell, 'Roboto Slab', 'Courier Bold', Georgia, serif", ps: "Courier-Bold", psBold: "Courier-Bold", psItalic: "Courier-Oblique" },
+  mono:    { svg: "'Courier New', Courier, monospace", ps: "Courier", psBold: "Courier-Bold", psItalic: "Courier-Oblique" },
+  condensed: { svg: "'Arial Narrow', 'Liberation Sans Narrow', 'Helvetica Neue', Arial, sans-serif", ps: "Helvetica", psBold: "Helvetica-Bold", psItalic: "Helvetica-Oblique" },
+  uploaded: { svg: "'UserFont', sans-serif", ps: "Helvetica", psBold: "Helvetica-Bold", psItalic: "Helvetica-Oblique" }
 };
 /* Prompt-selectable font styles: title/body pairing per style. */
 var FONT_PAIRS = {
@@ -512,7 +578,11 @@ var FONT_PAIRS = {
   classic: { title: "classic", body: "classic", label: "Classic" },
   modern:  { title: "sans",    body: "sans",    label: "Modern sans" },
   display: { title: "display", body: "sans",    label: "Bold display" },
-  script:  { title: "script",  body: "serif",   label: "Handwritten script" }
+  script:  { title: "script",  body: "serif",   label: "Handwritten script" },
+  slab:    { title: "slab",    body: "sans",    label: "Slab serif" },
+  mono:    { title: "mono",    body: "mono",    label: "Mono" },
+  condensed: { title: "condensed", body: "sans", label: "Condensed", ls: 3 },
+  uploaded: { title: "uploaded", body: "uploaded", label: "Your uploaded font" }
 };
 
 /* ================= Design themes =================
@@ -635,16 +705,36 @@ var state = {
   setSubtitle: "",
   sizeId: "a4p",
   fontStyle: null,        // prompt-chosen font style key (FONT_PAIRS) or null = theme default
-  customPalette: null,    // prompt/AI-chosen {name, accent, accent2} or null = theme palette
+  customPalette: null,    // palette built from the USER'S OWN colours (or AI hexes) or null = theme palette
   darkMode: false,        // prompt "dark background"
-  bgGradient: false       // prompt "gradient background"
+  bgGradient: false,      // prompt "gradient background"
+  bgColour: null,         // exact page background colour named by the user (hex) or null
+  textColour: null,       // exact text colour named by the user (hex) or null
+  photoBg: null,          // {src, label, credit} photo page background or null
+  titleScale: 1,          // prompt size words for titles ("big title")
+  bodyScale: 1,           // prompt size words for body text ("small text")
+  titleWeight: null,      // prompt weight word for titles ("bold title")
+  titleLS: 0,             // extra letter-spacing for titles ("spaced out")
+  uploadedFont: null      // {name, dataUrl, format} when a font file is loaded
 };
 function theme() { return THEMES[state.theme]; }
 function palette() { return state.customPalette || theme().palettes[state.accentIdx]; }
 function pageColors() {
   var T = theme();
-  if (state.darkMode) return { paper: "#22262e", ink: "#ece9e2", muted: "#9aa1ab", line: "#3c434e" };
-  return { paper: T.paper, ink: T.ink, muted: T.muted, line: T.line };
+  var C;
+  if (state.darkMode) C = { paper: "#22262e", ink: "#ece9e2", muted: "#9aa1ab", line: "#3c434e" };
+  else C = { paper: T.paper, ink: T.ink, muted: T.muted, line: T.line };
+  if (state.bgColour) {
+    /* The user's own background colour, verbatim. Supporting tones are
+       blended from it, and the ink flips for contrast unless he also
+       named a text colour. */
+    C.paper = state.bgColour;
+    if (!state.textColour) C.ink = textOn(state.bgColour);
+    C.muted = blend(C.paper, C.ink, 0.55);
+    C.line = blend(C.paper, C.ink, 0.22);
+  }
+  if (state.textColour) C.ink = state.textColour;
+  return C;
 }
 function seasonOf(m0) { return SEASON_OF_MONTH[m0]; }
 function pngSize() {
@@ -794,6 +884,39 @@ function sceneMinimal(m0, S, P, rand, env) {
 
 var SCENES = { mountains: sceneMountains, ocean: sceneOcean, botanical: sceneBotanical, geometric: sceneGeometric, minimal: sceneMinimal };
 
+/* When the user supplied his own colours, the scene itself is rebuilt
+   from them (HSL shades of HIS colour), instead of the theme's fixed
+   seasonal colours. Seasonal variation stays, but inside his family. */
+function deriveScene(S) {
+  var P = palette();
+  if (!P.custom) return S;
+  var a = P.accent, a2 = P.accent2, out = {}, k;
+  for (k in S) out[k] = S[k];
+  if (state.theme === "mountains") {
+    out.sky = [hslShade(a, 34), hslShade(a, 52)];
+    out.sun = hslShade(a2, 30);
+    out.far = hslShade(a, 16); out.mid = hslShade(a, -2); out.near = hslShade(a, -22);
+  } else if (state.theme === "ocean") {
+    out.sky = [hslShade(a, 30), hslShade(a, 50)];
+    out.sun = hslShade(a2, 32);
+    out.deep = hslShade(a, -24);
+    out.waves = [hslShade(a, 22), hslShade(a, 8), hslShade(a, -6), hslShade(a, -24)];
+  } else if (state.theme === "botanical") {
+    out.bg = [hslShade(a, 46), hslShade(a, 38)];
+    out.bloom = a; out.bloom2 = a2;
+    out.leaf = hslShade(a, -14, -10);
+    out.soft = hslShade(a, 30);
+  } else if (state.theme === "geometric") {
+    out.bg = hslShade(a, -30);
+    out.main = hslShade(a2, 26);
+    out.second = hslShade(a, 18);
+    out.third = hslShade(a, -44);
+  } else if (state.theme === "minimal") {
+    out.mark = a;
+  }
+  return out;
+}
+
 /* ================= Page composition ================= */
 function textOn(hex) {
   var c = hexToRgb(hex);
@@ -810,34 +933,46 @@ function bandColors(T, S) {
 }
 
 function buildPagePrims(m0) {
-  var T = theme(), P = palette(), S = T.seasons[seasonOf(m0)];
+  var T = theme(), P = palette(), S = deriveScene(T.seasons[seasonOf(m0)]);
   var C = pageColors();
   var rand = mulberry(pageSeed(m0));
   var basePrim = state.bgGradient
     ? { t: "rect", x: 0, y: 0, w: PW, h: PH, grad: [[0, shade(C.paper, state.darkMode ? 9 : 5)], [1, shade(C.paper, state.darkMode ? -13 : -8)]] }
     : { t: "rect", x: 0, y: 0, w: PW, h: PH, fill: C.paper };
   var prims = [basePrim];
-  prims = prims.concat(SCENES[state.theme](m0, S, P, rand, { line: C.line }));
+  if (state.photoBg) {
+    /* The user's photo IS the page background. A light wash of the page
+       colour keeps the top band readable and a stronger wash under the
+       grid keeps every date legible. The drawn scene is skipped. */
+    prims.push({ t: "image", x: 0, y: 0, w: PW, h: PH, href: state.photoBg.src });
+    prims.push({ t: "rect", x: 0, y: 0, w: PW, h: BAND_H, fill: C.paper, alpha: 0.30 });
+    prims.push({ t: "rect", x: 0, y: BAND_H - 40, w: PW, h: PH - BAND_H + 40, fill: C.paper, alpha: 0.88 });
+  } else {
+    prims = prims.concat(SCENES[state.theme](m0, S, P, rand, { line: C.line }));
+  }
 
   var bc = bandColors(T, S);
   var lightBand = (state.theme === "botanical" || state.theme === "minimal");
   var topCol = lightBand ? T.onScene : textOn(bc[0]);
   var botCol = lightBand ? T.onScene : textOn(bc[1]);
   if (state.darkMode && state.theme === "minimal") { topCol = C.ink; botCol = C.ink; }
+  if (state.photoBg) { topCol = C.ink; botCol = C.ink; bc = [C.paper, C.paper]; }
   var pair = state.fontStyle ? FONT_PAIRS[state.fontStyle] : null;
   var titleFont = pair ? pair.title : T.titleFont;
   var bodyFont = pair ? pair.body : T.bodyFont;
+  var titleLS = state.titleLS || (pair && pair.ls) || 0;
+  var titleWeight = state.titleWeight || 700;
 
   // Header text block
   if (state.setTitle) {
-    prims.push({ t: "text", x: MX, y: 84, str: state.setTitle.toUpperCase(), size: 27, font: titleFont, weight: 700, fill: topCol, anchor: "start" });
+    prims.push({ t: "text", x: MX, y: 84, str: state.setTitle.toUpperCase(), size: Math.round(27 * state.titleScale), font: titleFont, weight: titleWeight, ls: titleLS, fill: topCol, anchor: "start" });
   }
-  prims.push({ t: "text", x: PW - MX, y: 84, str: (SEASON_LABEL[seasonOf(m0)] + " · " + state.year).toUpperCase(), size: 23, font: bodyFont, weight: 600, fill: blend(topCol, bc[0], 0.30), anchor: "end" });
+  prims.push({ t: "text", x: PW - MX, y: 84, str: (SEASON_LABEL[seasonOf(m0)] + " · " + state.year).toUpperCase(), size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 600, fill: blend(topCol, bc[0], 0.30), anchor: "end" });
   if (state.setSubtitle) {
-    prims.push({ t: "text", x: MX, y: 126, str: state.setSubtitle, size: 29, font: titleFont, weight: 400, italic: (titleFont === "serif" || titleFont === "elegant" || titleFont === "classic" || titleFont === "script"), fill: blend(topCol, bc[0], 0.18), anchor: "start" });
+    prims.push({ t: "text", x: MX, y: 126, str: state.setSubtitle, size: Math.round(29 * state.titleScale), font: titleFont, weight: 400, italic: (titleFont === "serif" || titleFont === "elegant" || titleFont === "classic" || titleFont === "script"), fill: blend(topCol, bc[0], 0.18), anchor: "start" });
   }
   prims.push({ t: "rect", x: MX, y: 446, w: 118, h: 9, fill: P.accent });
-  prims.push({ t: "text", x: MX, y: 550, str: MONTHS[m0], size: 106, font: titleFont, weight: 700, fill: botCol, anchor: "start" });
+  prims.push({ t: "text", x: MX, y: 550, str: MONTHS[m0], size: Math.round(106 * state.titleScale), font: titleFont, weight: titleWeight, ls: titleLS, fill: botCol, anchor: "start" });
 
   // Month grid
   var cellW = (PW - MX * 2) / 7;
@@ -849,7 +984,7 @@ function buildPagePrims(m0) {
   for (i = 0; i < 7; i++) {
     dow = (state.weekStart + i) % 7;
     var weekend = (dow === 0 || dow === 6);
-    prims.push({ t: "text", x: MX + cellW * (i + 0.5), y: GRID_TOP + 38, str: DOW_SHORT[dow], size: 29, font: bodyFont, weight: 700, fill: weekend ? P.accent : C.muted, anchor: "middle" });
+    prims.push({ t: "text", x: MX + cellW * (i + 0.5), y: GRID_TOP + 38, str: DOW_SHORT[dow], size: Math.round(29 * state.bodyScale), font: bodyFont, weight: 700, fill: weekend ? P.accent : C.muted, anchor: "middle" });
   }
   prims.push({ t: "line", x1: MX, y1: GRID_TOP + DOW_H, x2: PW - MX, y2: GRID_TOP + DOW_H, stroke: P.accent, sw: 3 });
   if (state.theme !== "minimal") {
@@ -858,7 +993,7 @@ function buildPagePrims(m0) {
       prims.push({ t: "line", x1: MX, y1: Math.round(ly), x2: PW - MX, y2: Math.round(ly), stroke: C.line, sw: 1 });
     }
   }
-  var daySize = Math.round(cellH * 0.37);
+  var daySize = Math.round(cellH * 0.37 * state.bodyScale);
   for (i = 0; i < grid.length; i++) {
     var d = grid[i];
     if (d === null) continue;
@@ -877,7 +1012,7 @@ function buildPagePrims(m0) {
   prims.push({ t: "circle", cx: PW / 2 - 26, cy: 1658, r: 4.5, fill: P.accent2 });
   prims.push({ t: "circle", cx: PW / 2, cy: 1658, r: 4.5, fill: P.accent });
   prims.push({ t: "circle", cx: PW / 2 + 26, cy: 1658, r: 4.5, fill: P.accent2 });
-  prims.push({ t: "text", x: PW / 2, y: FOOT_Y, str: (state.setTitle || T.name) + "  ·  " + MONTHS[m0] + " " + state.year, size: 23, font: bodyFont, weight: 400, fill: C.muted, anchor: "middle" });
+  prims.push({ t: "text", x: PW / 2, y: FOOT_Y, str: (state.setTitle || T.name) + "  ·  " + MONTHS[m0] + " " + state.year, size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 400, fill: C.muted, anchor: "middle" });
   return prims;
 }
 
@@ -889,7 +1024,10 @@ function primToSVG(p, gradId) {
   var fill = p.grad ? "url(#" + gradId + ")" : (p.fill || "none");
   switch (p.t) {
     case "rect":
-      return '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" fill="' + fill + '"/>';
+      return '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" fill="' + fill + '"' +
+        (p.alpha != null ? ' fill-opacity="' + p.alpha + '"' : "") + "/>";
+    case "image":
+      return '<image x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" href="' + svgEsc(p.href) + '" preserveAspectRatio="xMidYMid slice"/>';
     case "circle":
       if (p.stroke) return '<circle cx="' + p.cx + '" cy="' + p.cy + '" r="' + p.r + '" fill="none" stroke="' + p.stroke + '" stroke-width="' + p.sw + '"/>';
       return '<circle cx="' + p.cx + '" cy="' + p.cy + '" r="' + p.r + '" fill="' + fill + '"/>';
@@ -905,6 +1043,7 @@ function primToSVG(p, gradId) {
       var f = FONTS[p.font];
       var s = '<text x="' + Math.round(p.x) + '" y="' + Math.round(p.y) + '" font-family="' + f.svg + '" font-size="' + p.size + '" font-weight="' + (p.weight || 400) + '"';
       if (p.italic) s += ' font-style="italic"';
+      if (p.ls) s += ' letter-spacing="' + p.ls + '"';
       s += ' fill="' + p.fill + '" text-anchor="' + (p.anchor === "middle" ? "middle" : p.anchor === "end" ? "end" : "start") + '">' + svgEsc(p.str) + "</text>";
       return s;
     }
@@ -926,6 +1065,10 @@ function buildPageSVG(m0) {
       body += primToSVG(p, null);
     }
   }
+  if (state.uploadedFont) {
+    /* Embed the user's font so downloaded SVGs and PNG renders keep it. */
+    defs += "<style>@font-face{font-family:'UserFont';src:url(" + state.uploadedFont.dataUrl + ") format('" + state.uploadedFont.format + "');}</style>";
+  }
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + PW + " " + PH + '" width="' + PW + '" height="' + PH + '">' +
     "<title>" + svgEsc((state.setTitle || theme().name) + " — " + MONTHS[m0] + " " + state.year) + "</title>" +
     (defs ? "<defs>" + defs + "</defs>" : "") + body + "</svg>";
@@ -943,6 +1086,9 @@ function epsCol(hex) {
 function epsEsc(s) { return String(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)"); }
 function primToEPS(p) {
   var out = [], i;
+  /* Photos and translucent washes are raster concepts: EPS stays the
+     pure vector page, so both are skipped here (the UI says so). */
+  if (p.t === "image" || p.alpha != null) return "";
   switch (p.t) {
     case "rect":
       if (p.grad) {
@@ -1111,6 +1257,7 @@ THEME_ORDER.forEach(function (key) {
                 '<span class="strip"><i style="background:' + T.paper + ';border:1px solid #3a4353"></i>' + strip + '</span>';
   b.addEventListener("click", function () {
     state.theme = key; state.accentIdx = 0; state.customPalette = null;
+    state.bgColour = null; state.textColour = null;
     refreshStyleButtons(); buildSwatches(); render();
   });
   styleGrid.appendChild(b);
@@ -1171,8 +1318,20 @@ function render() {
   }
   stageSub.textContent = T.name + " theme · " + P.name + " palette · " +
     (state.fontStyle ? FONT_PAIRS[state.fontStyle].label + " font · " : "") +
+    (state.photoBg ? "Photo background · " : "") +
+    (state.bgColour ? "Background " + state.bgColour.toUpperCase() + " · " : "") +
     (state.darkMode ? "Dark background · " : "") + (state.bgGradient ? "Gradient background · " : "") +
     SEASON_LABEL[seasonOf(state.month)] + " page shown · PNG " + sz.w + " × " + sz.h + " px";
+  var setNote = $("setNote");
+  if (setNote) {
+    setNote.textContent = state.photoBg
+      ? "Note: this set uses a photo background (“" + state.photoBg.label + "”), so the SVG pages embed the photo and are not pure vector. EPS pages keep the vector design without the photo; PNG pages include it."
+      : "";
+  }
+  var bgClear = $("bgPhotoClear");
+  if (bgClear) bgClear.hidden = !state.photoBg;
+  var fClear = $("fontClear");
+  if (fClear) fClear.hidden = !state.uploadedFont;
   sizeInfo.textContent = "PNG/JPG renders are made from the vector page at " + sz.w + " × " + sz.h + " px.";
   updateMetadata();
 }
@@ -1354,6 +1513,64 @@ function setPromptStatus(msg, kind) {
   promptStatus.textContent = msg;
   promptStatus.className = "prompt-status" + (kind ? " " + kind : "");
 }
+/* ================= Photo backgrounds (Openverse, free, no key) ================= */
+function setPhotoStatus(msg) {
+  var el = $("bgPhotoStatus");
+  if (el) el.textContent = msg;
+}
+function loadImageAsDataURL(url) {
+  return fetch(url).then(function (r) {
+    if (!r.ok) throw new Error("image HTTP " + r.status);
+    return r.blob();
+  }).then(function (blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = function () { reject(new Error("could not read the photo")); };
+      fr.readAsDataURL(blob);
+    });
+  });
+}
+/* Search Openverse and download the first photo that actually loads,
+   as a data URL (so it embeds cleanly in SVG and PNG exports). */
+function fetchOpenversePhoto(query) {
+  var api = "https://api.openverse.org/v1/images/?q=" + encodeURIComponent(query) +
+            "&page_size=8&license_type=all&filter_dead=false";
+  return fetch(api, { headers: { "Accept": "application/json" } }).then(function (r) {
+    if (!r.ok) throw new Error("Openverse HTTP " + r.status);
+    return r.json();
+  }).then(function (data) {
+    var results = ((data && data.results) || []).filter(function (x) { return x && x.url; }).slice(0, 5);
+    if (!results.length) throw new Error("no photos found");
+    var chain = Promise.reject(new Error("none tried"));
+    results.forEach(function (item) {
+      chain = chain.catch(function () {
+        return loadImageAsDataURL(item.url).then(function (src) {
+          var credit = "";
+          if (item.creator) credit = "by " + item.creator;
+          if (item.license) credit += (credit ? ", " : "") + "CC " + String(item.license).toUpperCase() + (item.license_version ? " " + item.license_version : "");
+          return { src: src, title: item.title || query, credit: credit };
+        });
+      });
+    });
+    return chain;
+  });
+}
+function handlePhotoPrompt(d, aiOn) {
+  var q = d.photoQuery;
+  setPhotoStatus("Fetching a photo of “" + q + "” from Openverse (free photos)…");
+  if (!aiOn) setPromptStatus("Fetching a photo of “" + q + "”…", "");
+  fetchOpenversePhoto(q).then(function (got) {
+    state.photoBg = { src: got.src, label: q, credit: got.credit };
+    setPhotoStatus("Photo background: “" + got.title + "”" + (got.credit ? " — " + got.credit : "") + " via Openverse. PNG and SVG pages include it; EPS pages stay vector-only.");
+    render();
+    if (!aiOn) setPromptStatus("Done — the photo of “" + q + "” is your page background, with your colours and fonts exactly as written. Dates are calculated by the app, so they stay exact.", "ok");
+  }).catch(function () {
+    setPhotoStatus("Could not fetch a photo of “" + q + "”. Check your connection, try again, or upload a photo file instead. Your colour design was used on its own.");
+    if (!aiOn) setPromptStatus("The photo of “" + q + "” could not be fetched, so your colour design was used instead. You can also upload a photo with the button below.", "warn");
+  });
+}
+
 /* ================= Layer 1: the local prompt parser ================= */
 var COLOUR_WORDS = {
   red: "#c23b2e", crimson: "#a62639", scarlet: "#d43d2a", burgundy: "#6e2434", maroon: "#7a2e35",
@@ -1379,15 +1596,19 @@ var STOPWORDS = {};
  "mountain mountains alpine peak peaks hill hills ocean sea beach wave waves coastal seaside nautical botanical floral flower flowers " +
  "garden leaves leaf bloom blooms plant plants flora geometric bauhaus abstract shape shapes minimal minimalist zen clean simple plain " +
  "serif sans elegant luxury luxurious playfair bold display strong heavy chunky classic traditional vintage timeless retro modern " +
- "contemporary handwritten handwriting script calligraphy").split(" ").forEach(function (w) { STOPWORDS[w] = 1; });
+ "contemporary handwritten handwriting script calligraphy photo picture pictures image images slab monospace typewriter condensed " +
+ "spaced letters spacing big large huge small own file files upload uploaded fetch fetched bring narrow").split(" ").forEach(function (w) { STOPWORDS[w] = 1; });
 Object.keys(COLOUR_WORDS).forEach(function (w) { STOPWORDS[w] = 1; });
 
 function capWord(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
 /* parsePrompt(raw) -> design object:
-   { set:{...flags}, year, month, fullYear, weekStart, theme, paletteIdx,
-     custom:{name,accent,accent2}, fontStyle, darkMode, bgGradient,
-     title, subtitle, chips:[{label,hex?}], unknown:[words] } */
+   { set:{...flags}, year, month, fullYear, weekStart, theme,
+     mentions:[{hex,name,role}], custom:{name,accent,accent2,custom:true},
+     bgColour, textColour, accentHexes, photoQuery,
+     fontStyle, titleScale, titleWeight, bodyScale, titleLS,
+     darkMode, bgGradient, title, subtitle,
+     chips:[{label,hex?}], unknown:[words] } */
 function parsePrompt(raw) {
   var original = String(raw || "");
   var work = " " + original.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"') + " ";
@@ -1399,14 +1620,29 @@ function parsePrompt(raw) {
   }
   var m, i, k;
 
-  /* --- explicit hex colour --- */
-  m = take(new RegExp("#([0-9a-f]{6}|[0-9a-f]{3})\\b"));
-  if (m) {
-    var hx = m[1];
-    if (hx.length === 3) hx = hx.charAt(0) + hx.charAt(0) + hx.charAt(1) + hx.charAt(1) + hx.charAt(2) + hx.charAt(2);
-    d.custom = { name: "Custom #" + hx.toUpperCase(), accent: "#" + hx, accent2: shade("#" + hx, -38) };
-    d.set.colour = true; d.colourChip = { label: "Colour · #" + hx.toUpperCase(), hex: "#" + hx };
+  /* --- colour mentions: EVERY colour the user names is collected
+     VERBATIM (hex codes and colour words alike) and resolved into roles
+     (background / accent / accent 2 / text) further down. Nothing is
+     ever swapped for a preset palette colour. --- */
+  d.mentions = [];
+  function addMention(hex, name, role) {
+    for (var q = 0; q < d.mentions.length; q++) {
+      if (d.mentions[q].hex === hex && d.mentions[q].role === role) return;
+    }
+    if (d.mentions.length < 4) d.mentions.push({ hex: hex, name: name, role: role || null });
   }
+  function normHex(h) {
+    if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    return "#" + h.toLowerCase();
+  }
+  /* explicit hex codes, with an optional role word right after
+     ("#123abc background", "#ffffff text") */
+  var hexRe = /#([0-9a-f]{6}|[0-9a-f]{3})\b(\s+(background|bg|text|ink))?/g, hm;
+  while ((hm = hexRe.exec(work)) !== null) {
+    addMention(normHex(hm[1]), "#" + hm[1].toUpperCase(),
+      hm[3] === "background" || hm[3] === "bg" ? "bg" : (hm[3] ? "text" : null));
+  }
+  work = work.replace(/#([0-9a-f]{6}|[0-9a-f]{3})\b(\s+(background|bg|text|ink))?/g, " ");
 
   /* --- quoted title / subtitle (context word before the quote decides) --- */
   var quoteRe = /"([^"]{2,60})"|'([^']{2,60})'/g, qm, qCount = 0;
@@ -1434,21 +1670,23 @@ function parsePrompt(raw) {
     }
   }
 
-  /* --- full palette names (they also pick their theme) --- */
-  var palFound = false;
-  for (i = 0; i < THEME_ORDER.length && !palFound; i++) {
-    var Tk = THEMES[THEME_ORDER[i]];
-    for (var j = 0; j < Tk.palettes.length; j++) {
-      var pn = Tk.palettes[j].name.toLowerCase();
-      var at = work.indexOf(pn);
-      if (at !== -1) {
-        d.theme = THEME_ORDER[i]; d.set.theme = true;
-        d.paletteIdx = j; d.set.palette = true;
-        work = work.slice(0, at) + " " + work.slice(at + pn.length);
-        palFound = true; break;
-      }
-    }
+  /* Named preset palettes are deliberately NOT matched any more:
+     the user's own colour words and hex codes are used verbatim. */
+
+  /* --- photo background: "photo of X", "X photo background" --- */
+  var photoSubject = null;
+  var photoStop = "background|bg|with|and|for|font|fonts|style|theme|palette|called|titled|in|on|text|ink|" + COLOUR_ALT;
+  m = work.match(new RegExp("\\b(?:photo|picture|image)\\s+of\\s+([a-z]+(?:\\s+(?!" + photoStop + "\\b)[a-z]+){0,4})"));
+  if (m) { photoSubject = m[1].trim(); work = work.replace(m[0], " "); }
+  if (!photoSubject) {
+    m = work.match(/\b([a-z]+(?:\s+[a-z]+){0,3})\s+(?:photo|picture|image)\s+(?:background|bg)\b/);
+    if (m) { photoSubject = m[1].trim(); work = work.replace(m[0], " "); }
   }
+  if (!photoSubject && /\b(?:photo|picture|image)\s+(?:background|bg)\b/.test(work)) {
+    photoSubject = "nature landscape";
+    work = work.replace(/\b(?:photo|picture|image)\s+(?:background|bg)\b/, " ");
+  }
+  if (photoSubject) { d.photoQuery = photoSubject; d.set.photo = true; }
 
   /* --- year --- */
   var nowY = new Date().getFullYear();
@@ -1487,12 +1725,24 @@ function parsePrompt(raw) {
     if (bestTheme) { d.theme = bestTheme; d.set.theme = true; take(themeRes.filter(function (p) { return p[0] === bestTheme; })[0][1]); }
   }
 
+  /* --- size & weight words ("big bold title", "small text") --- */
+  if (take(/\b(big|large|huge)\s+bold\s+title\b/)) { d.titleScale = 1.3; d.titleWeight = 800; d.set.titleSize = true; d.set.titleWeight = true; }
+  else if (take(/\bbold\s+title\b/)) { d.titleWeight = 700; d.set.titleWeight = true; }
+  if (take(/\b(big|large|huge)\s+title\b/)) { d.titleScale = 1.28; d.set.titleSize = true; }
+  else if (take(/\bsmall\s+title\b/)) { d.titleScale = 0.85; d.set.titleSize = true; }
+  if (take(/\b(big|large)\s+text\b/)) { d.bodyScale = 1.15; d.set.bodySize = true; }
+  else if (take(/\bsmall\s+text\b/)) { d.bodyScale = 0.88; d.set.bodySize = true; }
+  if (take(/\bspaced(?:\s*out)?\s+title\b/) || take(/\bletter[\s-]*spaced\b/)) { d.titleLS = 4; d.set.titleLS = true; }
+
   /* --- font style words (earliest mention wins) --- */
   var fontRes = [
     ["script", /\bhandwritten\b|\bhandwriting\b|\bscript\b|\bcalligraphy\b/],
     ["elegant", /\belegant\b|\bluxury\b|\bluxurious\b|\bplayfair\b/],
     ["display", /\bbold\b|\bdisplay\b|\bstrong\b|\bheavy\b|\bchunky\b/],
     ["classic", /\bclassic\b|\btraditional\b|\bvintage\b|\btimeless\b|\bretro\b/],
+    ["slab", /\bslab\b/],
+    ["mono", /\bmono(?:space)?\b|\btypewriter\b/],
+    ["condensed", /\bcondensed\b|\bnarrow\b/],
     ["modern", /\bmodern\b|\bsans(?:\s*-?\s*serif)?\b|\bcontemporary\b/],
     ["serif", /\bserif\b/]
   ];
@@ -1503,48 +1753,46 @@ function parsePrompt(raw) {
   });
   if (bestFont) { d.fontStyle = bestFont; d.set.fontStyle = true; take(fontRes.filter(function (p) { return p[0] === bestFont; })[0][1]); }
 
-  /* --- "<colour> background" --- */
-  m = take(new RegExp("\\b(" + COLOUR_ALT + ")\\s+(background|bg)\\b"));
-  if (m) {
-    var bgWord = m[1];
-    if (bgWord === "black" || bgWord === "charcoal" || bgWord === "grey" || bgWord === "gray" || bgWord === "navy") {
-      d.darkMode = true; d.set.darkMode = true;
-    } else if (bgWord === "white" || bgWord === "cream" || bgWord === "beige" || bgWord === "sand") {
-      d.darkMode = false; d.set.darkMode = true;
-    } else if (!d.set.colour && !d.set.palette) {
-      d.custom = { name: capWord(bgWord), accent: COLOUR_WORDS[bgWord], accent2: shade(COLOUR_WORDS[bgWord], -38) };
-      d.set.colour = true; d.colourChip = { label: "Colour · " + capWord(bgWord) + " " + COLOUR_WORDS[bgWord].toUpperCase(), hex: COLOUR_WORDS[bgWord] };
-    }
+  /* --- colour WORDS, verbatim, with roles ---
+     "X background" -> page background, "X text" -> text colour,
+     anything else -> accent colours, in the order he named them. --- */
+  var cwRe = new RegExp("\\b(dark|deep|light|pale|pastel|bright|vivid)?\\s*(" + COLOUR_ALT + ")\\b(\\s+(background|bg|text|ink))?", "g"), cwm;
+  while ((cwm = cwRe.exec(work)) !== null) {
+    var cword = cwm[2], chex = COLOUR_WORDS[cword], cmod = cwm[1];
+    if (cmod === "dark" || cmod === "deep") chex = hslShade(chex, -16);
+    else if (cmod === "light" || cmod === "pale" || cmod === "pastel") chex = hslShade(chex, 18);
+    else if (cmod === "bright" || cmod === "vivid") chex = hslShade(chex, 0, 18);
+    addMention(chex, (cmod ? capWord(cmod) + " " : "") + capWord(cword) + " " + chex.toUpperCase(),
+      cwm[4] === "background" || cwm[4] === "bg" ? "bg" : (cwm[4] ? "text" : null));
   }
+  work = work.replace(new RegExp("\\b(dark|deep|light|pale|pastel|bright|vivid)?\\s*(" + COLOUR_ALT + ")\\b(\\s+(background|bg|text|ink))?", "g"), " ");
 
-  /* --- colour word -> palette of the effective theme, else custom palette --- */
-  if (!d.set.colour && !d.set.palette) {
-    m = take(new RegExp("\\b(dark|deep|light|pale|pastel|bright|vivid)\\s+(" + COLOUR_ALT + ")\\b")) ||
-        take(new RegExp("\\b(" + COLOUR_ALT + ")\\b"));
-    if (m) {
-      var mod = m[2] ? m[1] : null, word = m[2] || m[1];
-      var hex = COLOUR_WORDS[word];
-      if (mod === "dark" || mod === "deep") hex = shade(hex, -30);
-      if (mod === "light" || mod === "pale" || mod === "pastel") hex = shade(hex, 32);
-      var effTheme = d.set.theme ? d.theme : state.theme;
-      var pals = THEMES[effTheme].palettes, palIdx = -1;
-      for (i = 0; i < pals.length; i++) {
-        var words = pals[i].name.toLowerCase().split(/[^a-z]+/);
-        if (words.indexOf(word) !== -1) { palIdx = i; break; }
-      }
-      if (palIdx !== -1 && !mod) {
-        d.paletteIdx = palIdx; d.set.palette = true;
-      } else {
-        var cname = (mod ? capWord(mod) + " " : "") + capWord(word);
-        d.custom = { name: cname, accent: hex, accent2: shade(hex, -38) };
-        d.set.colour = true;
-        d.colourChip = { label: "Colour · " + cname + " " + hex.toUpperCase(), hex: hex };
-      }
-    }
+  /* --- resolve the mentions into design roles --- */
+  var bgM = null, textM = null, accentMs = [];
+  d.mentions.forEach(function (mm2) {
+    if (mm2.role === "bg" && !bgM) bgM = mm2;
+    else if (mm2.role === "text" && !textM) textM = mm2;
+    else accentMs.push(mm2);
+  });
+  if (bgM) { d.bgColour = bgM.hex; d.set.bgColour = true; }
+  if (textM) { d.textColour = textM.hex; d.set.textColour = true; }
+  if (accentMs.length) {
+    d.custom = paletteFromUserColours(
+      accentMs.map(function (x) { return x.hex; }),
+      accentMs.map(function (x) { return x.name; }));
+    d.set.colour = true;
+    d.accentHexes = accentMs.map(function (x) { return x.hex; });
+  } else if (bgM) {
+    /* Only a background colour was named: derive the working accent
+       from THAT colour, so his colour still drives the details. */
+    var derivedAccent = hslShade(bgM.hex, relLum(bgM.hex) < 0.35 ? 34 : -30);
+    d.custom = paletteFromUserColours([derivedAccent], ["Derived from your background"]);
+    d.set.colour = true;
+    d.accentHexes = [derivedAccent];
   }
 
   /* --- dark / light / gradient background --- */
-  if (!d.set.darkMode) {
+  if (!d.set.bgColour && !d.set.darkMode) {
     if (take(/\bdark\b/)) { d.darkMode = true; d.set.darkMode = true; }
     else if (take(/\blight\b/)) { d.darkMode = false; d.set.darkMode = true; }
   }
@@ -1555,9 +1803,17 @@ function parsePrompt(raw) {
   if (d.fullYear) d.chips.push({ label: "Full year · 12 pages" });
   else if (d.set.month) d.chips.push({ label: MONTHS[d.month] + " only" });
   if (d.set.theme) d.chips.push({ label: THEMES[d.theme].name });
-  if (d.set.palette) d.chips.push({ label: "Palette · " + THEMES[d.theme || state.theme].palettes[d.paletteIdx].name });
-  else if (d.colourChip) d.chips.push(d.colourChip);
+  if (d.set.bgColour) d.chips.push({ label: "Background · " + d.bgColour.toUpperCase(), hex: d.bgColour });
+  if (d.set.colour && d.accentHexes) d.accentHexes.forEach(function (hx2, ix) {
+    d.chips.push({ label: (ix === 0 ? "Accent · " : "Accent 2 · ") + hx2.toUpperCase(), hex: hx2 });
+  });
+  if (d.set.textColour) d.chips.push({ label: "Text · " + d.textColour.toUpperCase(), hex: d.textColour });
+  if (d.set.photo) d.chips.push({ label: "Photo · " + d.photoQuery });
   if (d.set.fontStyle) d.chips.push({ label: "Font · " + FONT_PAIRS[d.fontStyle].label });
+  if (d.set.titleSize) d.chips.push({ label: d.titleScale > 1 ? "Big title" : "Small title" });
+  if (d.set.titleWeight) d.chips.push({ label: "Bold title" });
+  if (d.set.bodySize) d.chips.push({ label: d.bodyScale > 1 ? "Big text" : "Small text" });
+  if (d.set.titleLS) d.chips.push({ label: "Spaced title" });
   if (d.set.weekStart) d.chips.push({ label: "Week starts " + (d.weekStart === 1 ? "Monday" : "Sunday") });
   if (d.set.darkMode) d.chips.push({ label: d.darkMode ? "Dark background" : "Light background" });
   if (d.set.bgGradient) d.chips.push({ label: "Gradient background" });
@@ -1575,8 +1831,13 @@ function parsePrompt(raw) {
 function applyDesign(d) {
   if (d.set.year) state.year = d.year;
   if (d.set.theme) { state.theme = d.theme; state.accentIdx = 0; state.customPalette = null; }
-  if (d.set.palette) { state.accentIdx = d.paletteIdx; state.customPalette = null; }
   if (d.set.colour) state.customPalette = d.custom;
+  if (d.set.bgColour) state.bgColour = d.bgColour;
+  if (d.set.textColour) state.textColour = d.textColour;
+  if (d.set.titleSize) state.titleScale = d.titleScale;
+  if (d.set.titleWeight) state.titleWeight = d.titleWeight;
+  if (d.set.bodySize) state.bodyScale = d.bodyScale;
+  if (d.set.titleLS) state.titleLS = d.titleLS;
   if (d.set.fontStyle) state.fontStyle = d.fontStyle;
   if (d.set.darkMode) state.darkMode = d.darkMode;
   if (d.set.bgGradient) state.bgGradient = true;
@@ -1669,13 +1930,12 @@ function promptError(err) {
 function calendarInstruction(userText) {
   var themeInfo = THEME_ORDER.map(function (k) {
     var T = THEMES[k];
-    return k + " (\"" + T.name + "\": " + T.sub + "; palettes: " +
-           T.palettes.map(function (p) { return p.name; }).join(", ") + ")";
+    return k + " (\"" + T.name + "\": " + T.sub + ")";
   }).join("; ");
   return "You design a 12-month calendar SET for a generator app. From the user's description, reply with ONLY a JSON object with these fields:\n" +
-    "{\"year\": integer 1900-2100, \"theme\": one of mountains|ocean|botanical|geometric|minimal, \"palette\": the palette NAME from that theme's palette list, \"paletteHex\": a \"#rrggbb\" accent colour OR null, \"paletteHex2\": a darker \"#rrggbb\" companion colour OR null, \"fontStyle\": one of serif|elegant|classic|modern|display|script OR null, \"title\": a short set title (may be empty string), \"subtitle\": a short set subtitle (may be empty string), \"weekStart\": \"sunday\" or \"monday\"}\n" +
-    "Themes and palettes: " + themeInfo + ".\n" +
-    "Rules: pick the theme and palette that best match the description (match palette by colour meaning, e.g. \"gold\" -> the palette named Alpine Gold or Marigold in that theme). Use paletteHex/paletteHex2 ONLY when a specific colour mood is described that no named palette matches (e.g. a sunset gradient of coral and teal); otherwise set them to null. Pick fontStyle by mood: elegant for luxury or romantic, script for playful or handmade, display for bold and energetic, modern for clean and techy, classic for traditional, serif otherwise; null if the mood gives no font signal. The output is ALWAYS the full 12-month set for the year. If no year is given, use 2027. Use the user's own words for title/subtitle when they give a name or tagline; otherwise invent a fitting short title. Never output dates or day numbers — the app computes the calendar itself.\n" +
+    "{\"year\": integer 1900-2100, \"theme\": one of mountains|ocean|botanical|geometric|minimal, \"paletteHex\": an exact \"#rrggbb\" main colour that fits the described mood, \"paletteHex2\": an exact darker \"#rrggbb\" companion colour, \"fontStyle\": one of serif|elegant|classic|modern|display|script|slab|mono|condensed OR null, \"title\": a short set title (may be empty string), \"subtitle\": a short set subtitle (may be empty string), \"weekStart\": \"sunday\" or \"monday\"}\n" +
+    "Themes: " + themeInfo + ".\n" +
+    "Rules: there are NO named palettes — always express colour as exact hex values in paletteHex/paletteHex2, chosen to fit the mood (e.g. a sunset mood -> a coral paletteHex with a deep plum paletteHex2). Pick fontStyle by mood: elegant for luxury or romantic, script for playful or handmade, display for bold and energetic, modern for clean and techy, classic for traditional, slab for sturdy and rustic, mono for technical, condensed for poster-like, serif otherwise; null if the mood gives no font signal. The output is ALWAYS the full 12-month set for the year. If no year is given, use 2027. Use the user's own words for title/subtitle when they give a name or tagline; otherwise invent a fitting short title. Never output dates or day numbers — the app computes the calendar itself.\n" +
     "User description: " + userText;
 }
 function syncControlsFromState() {
@@ -1706,16 +1966,11 @@ function applyPromptParams(p) {
     if (p.theme !== state.theme) { state.theme = p.theme; state.accentIdx = 0; state.customPalette = null; }
     applied.push("theme");
   }
-  if (typeof p.palette === "string" && p.palette) {
-    var pals = theme().palettes, want = p.palette.trim().toLowerCase();
-    for (var i = 0; i < pals.length; i++) {
-      if (pals[i].name.toLowerCase() === want || pals[i].hex && pals[i].hex.toLowerCase() === want) { state.accentIdx = i; state.customPalette = null; applied.push("palette"); break; }
-    }
-  }
   var hx1 = validHex(p.paletteHex);
   if (hx1) {
-    var hx2 = validHex(p.paletteHex2) || shade(hx1, -38);
-    state.customPalette = { name: "AI palette " + hx1.toUpperCase(), accent: hx1, accent2: hx2 };
+    var hx2 = validHex(p.paletteHex2);
+    state.customPalette = paletteFromUserColours(hx2 ? [hx1, hx2] : [hx1], [hx1.toUpperCase()]);
+    state.customPalette.name = "AI palette " + hx1.toUpperCase();
     applied.push("palette colours");
   }
   if (typeof p.fontStyle === "string" && FONT_PAIRS[p.fontStyle]) {
@@ -1743,8 +1998,7 @@ function applyAIAssist(p, alreadySet) {
   var f = {}, keepView = state.view, keepMonth = state.month;
   if (!alreadySet.year && p.year != null) f.year = p.year;
   if (!alreadySet.theme && p.theme) f.theme = p.theme;
-  if (!alreadySet.palette && !alreadySet.colour) {
-    if (p.palette) f.palette = p.palette;
+  if (!alreadySet.colour) {
     if (p.paletteHex) { f.paletteHex = p.paletteHex; if (p.paletteHex2) f.paletteHex2 = p.paletteHex2; }
   }
   if (!alreadySet.fontStyle && p.fontStyle) f.fontStyle = p.fontStyle;
@@ -1767,11 +2021,14 @@ promptGo.addEventListener("click", function () {
   applyDesign(d);
   renderChips(d, null);
   var nothingMatched = d.chips.length === 0;
+  if (d.set.photo) handlePhotoPrompt(d, aiAssistCheck.checked);
   if (!aiAssistCheck.checked) {
-    setPromptStatus(nothingMatched
-      ? "None of those words matched the design system — nothing was changed. Try words like ocean, gold, elegant, dark background…"
-      : "Done — designed from your exact words by the app itself (no AI involved). Same prompt, same design, every time. Dates are calculated by the app, so they stay exact.",
-      nothingMatched ? "err" : "ok");
+    if (!d.set.photo) {
+      setPromptStatus(nothingMatched
+        ? "None of those words matched the design system — nothing was changed. Try words like ocean, gold, elegant, dark background…"
+        : "Done — designed from your exact words by the app itself (no AI involved). Same prompt, same design, every time. Dates are calculated by the app, so they stay exact.",
+        nothingMatched ? "err" : "ok");
+    }
     return;
   }
   /* Layer 2 — optional AI assist for whatever the parser could not map. */
@@ -1807,6 +2064,61 @@ promptGo.addEventListener("click", function () {
 });
 refreshKeyRow();
 
+/* ================= Photo & font uploads ================= */
+$("bgPhotoInput").addEventListener("change", function () {
+  var f = this.files && this.files[0];
+  this.value = "";
+  if (!f) return;
+  var fr = new FileReader();
+  fr.onload = function () {
+    state.photoBg = { src: fr.result, label: f.name, credit: "" };
+    setPhotoStatus("Photo background set from your file “" + f.name + "”. PNG and SVG pages include it; EPS pages stay vector-only.");
+    render();
+  };
+  fr.onerror = function () { setPhotoStatus("That photo file could not be read — try another image."); };
+  fr.readAsDataURL(f);
+});
+$("bgPhotoClear").addEventListener("click", function () {
+  state.photoBg = null;
+  setPhotoStatus("Photo background removed — the drawn design is back.");
+  render();
+});
+$("fontInput").addEventListener("change", function () {
+  var f = this.files && this.files[0];
+  this.value = "";
+  if (!f) return;
+  var fontStatus = $("fontStatus");
+  var isOtf = /\.otf$/i.test(f.name);
+  var fr = new FileReader();
+  fr.onload = function () {
+    var dataUrl = fr.result;
+    f.arrayBuffer().then(function (buf) {
+      var face;
+      try { face = new FontFace("UserFont", buf); }
+      catch (e) { fontStatus.textContent = "That font file could not be loaded — try a .ttf or .otf file."; return; }
+      face.load().then(function (loaded) {
+        document.fonts.add(loaded);
+        state.uploadedFont = { name: f.name, dataUrl: dataUrl, format: isOtf ? "opentype" : "truetype" };
+        state.fontStyle = "uploaded";
+        syncControlsFromState();
+        render();
+        fontStatus.textContent = "Using your font “" + f.name + "” for the calendar text — on screen, in PNG renders and inside downloaded SVGs. EPS files substitute Helvetica (EPS cannot embed custom fonts).";
+      }).catch(function () {
+        fontStatus.textContent = "That font file could not be loaded — try a .ttf or .otf file.";
+      });
+    });
+  };
+  fr.onerror = function () { fontStatus.textContent = "That font file could not be read."; };
+  fr.readAsDataURL(f);
+});
+$("fontClear").addEventListener("click", function () {
+  state.uploadedFont = null;
+  if (state.fontStyle === "uploaded") state.fontStyle = null;
+  $("fontStatus").textContent = "Uploaded font removed.";
+  syncControlsFromState();
+  render();
+});
+
 /* ================= Test hooks ================= */
 window.CAL = {
   daysInMonth: daysInMonth, firstDow: firstDow, buildGrid: buildGrid,
@@ -1818,6 +2130,11 @@ window.CAL = {
   applyAIAssist: applyAIAssist,
   parsePrompt: parsePrompt,
   applyDesign: applyDesign,
+  pageColors: pageColors,
+  hslShade: hslShade,
+  paletteFromUserColours: paletteFromUserColours,
+  fetchOpenversePhoto: fetchOpenversePhoto,
+  setPhotoBg: function (p) { state.photoBg = p; render(); },
   shade: shade,
   FONTS: FONTS,
   FONT_PAIRS: FONT_PAIRS,
