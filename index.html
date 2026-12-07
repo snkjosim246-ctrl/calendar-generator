@@ -193,6 +193,25 @@
   }
   .copy-btn:hover{border-color:var(--gold)}
 
+  .prompt-panel{margin-bottom:14px}
+  .prompt-panel textarea{
+    width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;
+    color:var(--ink);padding:10px 12px;font:inherit;font-size:15px;resize:vertical;min-height:64px;
+  }
+  .prompt-panel textarea:focus{border-color:var(--gold);outline:none}
+  .prompt-panel input[type="password"]{
+    width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;
+    color:var(--ink);padding:8px 10px;font:inherit;font-size:15px;
+  }
+  .prompt-panel input[type="password"]:focus{border-color:var(--gold);outline:none}
+  .prompt-row{margin-top:10px}
+  .prompt-row .dl{width:100%}
+  .prompt-status{margin-top:10px;font-size:13.5px;min-height:1.2em}
+  .prompt-status.ok{color:#7dd87d}
+  .prompt-status.err{color:#ff9c9c}
+  #promptKeyRow{margin-top:12px}
+  button:disabled{opacity:.55;cursor:wait}
+
   #selftest-output{
     display:none;white-space:pre-wrap;word-break:break-word;
     background:#0a0d11;border:1px solid var(--gold);border-radius:8px;
@@ -208,6 +227,22 @@
     <h1>Calendar <span class="gold">Generator</span></h1>
     <p>Print-ready monthly &amp; full-year calendars — 300 DPI exports for stock.</p>
   </header>
+
+  <!-- ============ PROMPT MODE ============ -->
+  <section class="panel prompt-panel" aria-label="Prompt mode">
+    <h2>✨ Prompt — describe it, AI sets the controls</h2>
+    <label class="flabel" for="promptText">What calendar do you want?</label>
+    <textarea id="promptText" rows="3" placeholder="e.g. A dark modern full-year 2028 calendar, gold accent, week starts Monday"></textarea>
+    <div class="prompt-row">
+      <button type="button" class="dl primary" id="promptGo">Generate from prompt</button>
+    </div>
+    <div id="promptKeyRow" hidden>
+      <label class="flabel" for="promptKey">Your Gemini API key (stored only in this browser)</label>
+      <input type="password" id="promptKey" placeholder="Paste your Gemini API key" autocomplete="off" />
+      <div class="hint">Get a free key at aistudio.google.com → “Get API key”. The key is kept in this browser and used only to call Google. Dates are always calculated by this app — the AI only picks the settings, so the calendar stays exact.</div>
+    </div>
+    <div class="prompt-status" id="promptStatus" role="status"></div>
+  </section>
 
   <div class="layout">
 
@@ -419,6 +454,8 @@ var state = {
   style: "minimal",
   accentIdx: 0,
   header: "gradient",    // 'gradient' | 'photo' | 'none'
+  headerTitle: "",       // custom header title from prompt mode ("" = automatic)
+  headerSubtitle: null,  // custom header subtitle from prompt mode (null = automatic)
   sizeId: "a4",
   photo: null,           // HTMLImageElement or null
   photoName: ""
@@ -667,8 +704,8 @@ function renderCalendar(canvas, W, H) {
   if (state.view === "single") {
     var headerH = state.header === "none" ? H * 0.15 : H * 0.235;
     drawHeaderBand(ctx, W, headerH, st, acc,
-      MONTHS[state.month] + " " + state.year,
-      state.weekStart === 1 ? "Week starts Monday" : "Week starts Sunday",
+      state.headerTitle || (MONTHS[state.month] + " " + state.year),
+      state.headerSubtitle !== null ? state.headerSubtitle : (state.weekStart === 1 ? "Week starts Monday" : "Week starts Sunday"),
       { center: false });
     var padX = W * 0.05;
     var gy = headerH + H * 0.035;
@@ -680,8 +717,8 @@ function renderCalendar(canvas, W, H) {
   } else {
     var bandH = state.header === "none" ? H * 0.10 : H * 0.135;
     drawHeaderBand(ctx, W, bandH, st, acc,
-      String(state.year),
-      "Year calendar — twelve months",
+      state.headerTitle || String(state.year),
+      state.headerSubtitle !== null ? state.headerSubtitle : "Year calendar — twelve months",
       { center: false });
     var pad = W * 0.028, gapX = W * 0.022, gapY = H * 0.028;
     var top = bandH + H * 0.022, bottom = H * 0.03;
@@ -817,7 +854,9 @@ $("dlPng").addEventListener("click", function () { exportAs("png"); });
 $("dlJpg").addEventListener("click", function () { exportAs("jpg"); });
 
 /* ================= Control wiring ================= */
+function clearCustomHeader() { state.headerTitle = ""; state.headerSubtitle = null; }
 yearInput.addEventListener("change", function () {
+  clearCustomHeader();
   var v = parseInt(yearInput.value, 10);
   if (isNaN(v)) v = 2027;
   v = Math.max(1900, Math.min(2100, v));
@@ -829,6 +868,7 @@ yearInput.addEventListener("input", function () {
   if (!isNaN(v) && v >= 1900 && v <= 2100) { state.year = v; render(); }
 });
 monthSelect.addEventListener("change", function () {
+  clearCustomHeader();
   state.month = parseInt(monthSelect.value, 10); render();
 });
 sizeSelect.addEventListener("change", function () {
@@ -844,8 +884,8 @@ function segWire(btnA, btnB, onA, onB) {
   });
 }
 segWire($("viewSingle"), $("viewYear"),
-  function () { state.view = "single"; rebuildSizeSelect(); render(); },
-  function () { state.view = "year"; rebuildSizeSelect(); render(); });
+  function () { clearCustomHeader(); state.view = "single"; rebuildSizeSelect(); render(); },
+  function () { clearCustomHeader(); state.view = "year"; rebuildSizeSelect(); render(); });
 segWire($("weekSun"), $("weekMon"),
   function () { state.weekStart = 0; render(); },
   function () { state.weekStart = 1; render(); });
@@ -885,6 +925,177 @@ $("photoInput").addEventListener("change", function () {
   };
   reader.readAsDataURL(f);
 });
+
+/* ================= Prompt mode (Gemini) =================
+   The AI returns SETTINGS ONLY as JSON. It never supplies dates:
+   the grid is always computed by buildGrid() above, so accuracy
+   is guaranteed by the app, not by the model. */
+var GEMINI_MODEL = "gemini-3.1-flash-lite";
+var promptText = $("promptText"), promptGo = $("promptGo"),
+    promptStatus = $("promptStatus"), promptKeyRow = $("promptKeyRow"),
+    promptKeyInput = $("promptKey");
+
+function geminiKey() {
+  var k = null;
+  try {
+    k = localStorage.getItem("vf_gemini_key") ||
+        localStorage.getItem("psd_studio_pro_gemini_key_v2") ||
+        localStorage.getItem("calendar_gemini_key");
+  } catch (e) { /* storage unavailable */ }
+  return k ? String(k).trim() : "";
+}
+function refreshKeyRow() {
+  var has = !!geminiKey();
+  promptKeyRow.hidden = has;
+  return has;
+}
+function saveTypedKey() {
+  var v = promptKeyInput.value.trim();
+  if (v) { try { localStorage.setItem("calendar_gemini_key", v); } catch (e) {} }
+  return v;
+}
+promptKeyInput.addEventListener("change", function () {
+  if (saveTypedKey()) { refreshKeyRow(); setPromptStatus("Key saved in this browser.", "ok"); }
+});
+function setPromptStatus(msg, kind) {
+  promptStatus.textContent = msg;
+  promptStatus.className = "prompt-status" + (kind ? " " + kind : "");
+}
+function extractJSON(text) {
+  if (!text) return null;
+  var t = String(text).replace(/```(?:json)?/gi, "").trim();
+  var start = t.indexOf("{"), end = t.lastIndexOf("}");
+  if (start === -1 || end === -1 || end < start) return null;
+  try { return JSON.parse(t.slice(start, end + 1)); } catch (e) { return null; }
+}
+function geminiCall(key, instruction) {
+  var url = "https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_MODEL +
+            ":generateContent?key=" + encodeURIComponent(key);
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 60000) : null;
+  function done() { if (timer) clearTimeout(timer); }
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: instruction }] }],
+      generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
+    }),
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function (resp) {
+    if (resp.status === 429) { done(); throw new Error("QUOTA"); }
+    if (resp.status === 400 || resp.status === 403) { done(); throw new Error("BADKEY"); }
+    if (!resp.ok) { done(); throw new Error("HTTP " + resp.status); }
+    return resp.json();
+  }).then(function (data) {
+    done();
+    var parts = data && data.candidates && data.candidates[0] &&
+                data.candidates[0].content && data.candidates[0].content.parts;
+    var text = "";
+    if (parts) parts.forEach(function (p) { if (p.text) text += p.text; });
+    return text;
+  }, function (err) { done(); throw err; });
+}
+function geminiJSON(key, instruction) {
+  return geminiCall(key, instruction).then(function (text) {
+    var obj = extractJSON(text);
+    if (obj) return obj;
+    // One repair retry: ask again, stricter.
+    return geminiCall(key, instruction + "\nIMPORTANT: Reply with ONLY the JSON object — no markdown, no code fences, no explanation.").then(function (text2) {
+      var obj2 = extractJSON(text2);
+      if (!obj2) throw new Error("BADRESPONSE");
+      return obj2;
+    });
+  });
+}
+function promptError(err) {
+  if (err && err.message === "QUOTA") return "Gemini quota limit reached (HTTP 429). Please wait a while and try again, or use a different API key.";
+  if (err && err.message === "BADKEY") return "That Gemini API key was rejected by Google. Check the key and try again.";
+  if (err && err.message === "BADRESPONSE") return "The AI reply could not be understood. Please try again, maybe with a simpler description.";
+  if (err && err.name === "AbortError") return "The request timed out. Check your connection and try again.";
+  return "Something went wrong while contacting Gemini. Please try again.";
+}
+function calendarInstruction(userText) {
+  var styleInfo = STYLE_ORDER.map(function (k) {
+    var st = STYLES[k];
+    return k + " (\"" + st.name + "\": " + st.sub + "; palettes: " +
+           st.palettes.map(function (p) { return p.name; }).join(", ") + ")";
+  }).join("; ");
+  return "You set the controls of a calendar generator. From the user's description, reply with ONLY a JSON object with these fields:\n" +
+    "{\"year\": integer 1900-2100, \"month\": integer 1-12 or null for a full-year calendar, \"style\": one of minimal|classic|dark|floral, \"palette\": the palette NAME from that style's palette list, \"weekStart\": \"sunday\" or \"monday\", \"headerTitle\": short custom header title or empty string, \"headerSubtitle\": short custom header subtitle or empty string}\n" +
+    "Styles and palettes: " + styleInfo + ".\n" +
+    "Rules: choose the style and palette that best match the description (match palette by colour meaning, e.g. \"gold\" -> the palette named Gold or Antique Gold in that style). If the user names a month, set month 1-12; if they ask for a whole year, set month to null. If no year is given, use 2027. Set headerTitle/headerSubtitle ONLY if the user asks for custom header text; otherwise use empty strings. Never output dates or day numbers — the app computes the calendar itself.\n" +
+    "User description: " + userText;
+}
+function syncControlsFromState() {
+  yearInput.value = String(state.year);
+  monthSelect.value = String(state.month);
+  $("viewSingle").setAttribute("aria-pressed", state.view === "single" ? "true" : "false");
+  $("viewYear").setAttribute("aria-pressed", state.view === "year" ? "true" : "false");
+  $("weekSun").setAttribute("aria-pressed", state.weekStart === 0 ? "true" : "false");
+  $("weekMon").setAttribute("aria-pressed", state.weekStart === 1 ? "true" : "false");
+  refreshStyleButtons();
+  buildSwatches();
+  rebuildSizeSelect();
+}
+function applyPromptParams(p) {
+  if (!p || typeof p !== "object") throw new Error("BADRESPONSE");
+  var y = parseInt(p.year, 10);
+  if (!isNaN(y) && y >= 1900 && y <= 2100) state.year = y;
+  if (p.month === null) {
+    state.view = "year";
+  } else {
+    var m = parseInt(p.month, 10);
+    if (!isNaN(m) && m >= 1 && m <= 12) { state.view = "single"; state.month = m - 1; }
+  }
+  if (typeof p.style === "string" && STYLES[p.style] && p.style !== state.style) {
+    state.style = p.style; state.accentIdx = 0;
+  }
+  if (typeof p.palette === "string" && p.palette) {
+    var pals = STYLES[state.style].palettes, want = p.palette.trim().toLowerCase();
+    for (var i = 0; i < pals.length; i++) {
+      if (pals[i].name.toLowerCase() === want || pals[i].hex.toLowerCase() === want) { state.accentIdx = i; break; }
+    }
+  }
+  if (typeof p.weekStart === "string") {
+    var ws = p.weekStart.trim().toLowerCase();
+    if (ws.indexOf("mon") === 0) state.weekStart = 1;
+    else if (ws.indexOf("sun") === 0) state.weekStart = 0;
+  } else if (p.weekStart === 1 || p.weekStart === 0) {
+    state.weekStart = p.weekStart;
+  }
+  state.headerTitle = (typeof p.headerTitle === "string") ? p.headerTitle.slice(0, 60) : "";
+  state.headerSubtitle = (typeof p.headerSubtitle === "string") ? p.headerSubtitle.slice(0, 80) : null;
+  syncControlsFromState();
+  render();
+}
+window.CAL.applyPromptParams = applyPromptParams;
+window.CAL.getState = function () { return state; };
+
+promptGo.addEventListener("click", function () {
+  var text = promptText.value.trim();
+  if (!text) {
+    setPromptStatus("Write a short description first, e.g. \"a classic serif March 2028 calendar with a teal accent\".", "err");
+    return;
+  }
+  var key = geminiKey() || saveTypedKey();
+  if (!key) {
+    refreshKeyRow();
+    setPromptStatus("No Gemini API key found. Paste your key in the field above — it is stored only in this browser.", "err");
+    promptKeyInput.focus();
+    return;
+  }
+  refreshKeyRow();
+  promptGo.disabled = true;
+  setPromptStatus("Asking Gemini…", "");
+  geminiJSON(key, calendarInstruction(text)).then(function (p) {
+    applyPromptParams(p);
+    setPromptStatus("Done — the controls below were set from your prompt. The dates are always calculated by the app, so they stay exact.", "ok");
+  }).catch(function (err) {
+    setPromptStatus(promptError(err), "err");
+  }).then(function () { promptGo.disabled = false; });
+});
+refreshKeyRow();
 
 /* ================= Init ================= */
 buildSwatches();
