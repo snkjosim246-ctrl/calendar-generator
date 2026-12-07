@@ -387,7 +387,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   <!-- ============ TOOLBAR ============ -->
   <div class="toolbar">
     <div class="brand">📅 Calendar <span class="gold">Studio</span></div>
-    <input type="text" id="projectName" maxlength="60" placeholder="Project name (optional — names the set ZIP)" aria-label="Project name" />
+    <input type="text" id="projectName" placeholder="Project name (optional — names the set ZIP)" aria-label="Project name" />
     <div class="tb-actions">
       <button type="button" class="tb-btn" id="undoBtn" disabled>↩ Undo</button>
       <button type="button" class="tb-btn" id="redoBtn" disabled>↪ Redo</button>
@@ -429,6 +429,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           <div class="hint">API key is set once in Jasim Studio.</div>
         </div>
         <div class="prompt-status" id="promptStatus" role="status"></div>
+        <div class="group" style="margin-top:14px">
+          <label class="flabel" for="refineText">🔧 Refine — change one thing, keep the rest</label>
+          <textarea id="refineText" rows="2" placeholder="e.g. make the accent #123abc — or: font Poppins — or: dark background"></textarea>
+          <div class="prompt-row">
+            <button type="button" class="dl secondary" id="refineGo">Refine this design</button>
+          </div>
+          <div class="chips" id="refineChips" hidden></div>
+          <div class="prompt-unknown" id="refineUnknown" hidden></div>
+          <div class="prompt-status" id="refineStatus" role="status"></div>
+          <div class="hint">Refine edits the CURRENT design: only the aspects you name change — theme, title, manual editor changes and everything else stay exactly as they are.</div>
+        </div>
       </section>
 
       <div class="tabs" role="tablist" aria-label="Control panels">
@@ -447,6 +458,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           <span class="flabel" id="accentLabel">Palette</span>
           <div class="swatches" role="group" aria-labelledby="accentLabel" id="swatches"></div>
           <div class="accent-name" id="accentName"></div>
+          <div style="margin-top:10px">
+            <div class="prop-row"><label for="accentPicker" style="flex-basis:86px">Accent</label><input type="color" id="accentPicker" value="#c9922e"><input type="text" id="accentHex" value="#c9922e" spellcheck="false" aria-label="Accent colour hex value" style="flex:1;min-width:0"></div>
+            <div class="prop-row"><label for="accent2Picker" style="flex-basis:86px">Accent 2</label><input type="color" id="accent2Picker" value="#7a4b12"><input type="text" id="accent2Hex" value="#7a4b12" spellcheck="false" aria-label="Second accent colour hex value" style="flex:1;min-width:0"></div>
+            <div class="prop-row"><label for="bgPicker" style="flex-basis:86px">Background</label><input type="color" id="bgPicker" value="#faf7f0"><input type="text" id="bgHex" value="" placeholder="any hex — blank = theme" spellcheck="false" aria-label="Background colour hex value" style="flex:1;min-width:0"><button type="button" class="mini-btn" id="bgPickerReset">Theme</button></div>
+            <div class="prop-row"><label for="textPicker" style="flex-basis:86px">Text</label><input type="color" id="textPicker" value="#26303c"><input type="text" id="textHex" value="" placeholder="any hex — blank = theme" spellcheck="false" aria-label="Text colour hex value" style="flex:1;min-width:0"><button type="button" class="mini-btn" id="textPickerReset">Theme</button></div>
+            <div class="hint">Every colour is open: use the full colour picker or type any hex. The swatches above are just the theme's examples.</div>
+          </div>
         </div>
       </div>
 
@@ -482,16 +500,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           <label class="flabel" for="sizeSelect">PNG page size</label>
           <select id="sizeSelect"></select>
           <div class="size-info" id="sizeInfo"></div>
+          <div class="row2" id="customSizeRow" hidden style="margin-top:8px">
+            <div><label class="flabel" for="sizeCustomW">Custom width (px)</label><input type="number" id="sizeCustomW" min="100" max="12000" step="1" value="2000" /></div>
+            <div><label class="flabel" for="sizeCustomH">Custom height (px)</label><input type="number" id="sizeCustomH" min="100" max="12000" step="1" value="2828" /></div>
+          </div>
+          <div class="hint">Presets are examples — pick “Custom size…” and type any width × height (100–12000 px per side; very large pages are limited only by your browser's canvas memory).</div>
         </div>
       </div>
 
       <div class="tab-page" id="tab-text" hidden>
         <div class="group">
           <label class="flabel" for="setTitleInput">Set title (optional)</label>
-          <input type="text" id="setTitleInput" maxlength="60" placeholder="e.g. High Places" />
+          <input type="text" id="setTitleInput" placeholder="e.g. High Places" />
           <div style="margin-top:10px">
             <label class="flabel" for="setSubtitleInput">Set subtitle (optional)</label>
-            <input type="text" id="setSubtitleInput" maxlength="80" placeholder="e.g. A year in the mountains" />
+            <input type="text" id="setSubtitleInput" placeholder="e.g. A year in the mountains" />
           </div>
         </div>
         <div class="group">
@@ -501,6 +524,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             <button type="button" class="dl secondary" id="fontClear" hidden>Remove font</button>
           </div>
           <div class="hint" id="fontStatus">An uploaded font is used for the calendar text on screen, in PNG renders and inside downloaded SVGs. EPS files substitute a standard font — EPS cannot embed custom fonts.</div>
+        </div>
+        <div class="group">
+          <span class="flabel">Google Fonts — any family (optional)</span>
+          <label class="flabel" for="gfTitleInput">Title font</label>
+          <input type="text" id="gfTitleInput" list="gfList" placeholder="Type or search any family — e.g. Poppins" autocomplete="off" />
+          <div style="margin-top:10px">
+            <label class="flabel" for="gfBodyInput">Body font</label>
+            <input type="text" id="gfBodyInput" list="gfList" placeholder="Leave blank to keep the title font pairing" autocomplete="off" />
+          </div>
+          <datalist id="gfList"></datalist>
+          <div class="up-row" style="margin-top:10px">
+            <button type="button" class="dl secondary" id="gfApply">Use these fonts</button>
+            <button type="button" class="dl secondary" id="gfClear" hidden>Clear Google fonts</button>
+          </div>
+          <div class="hint" id="gfStatus">Open catalogue: type ANY Google Fonts family name — it loads by name from the free Google Fonts CSS service (needs internet once). The suggestions are popular favourites, not a limit. You can also name a family in the prompt: “font Poppins”. EPS substitutes a standard font — EPS cannot embed web fonts.</div>
         </div>
       </div>
 
@@ -753,6 +791,44 @@ var FONT_PAIRS = {
   uploaded: { title: "uploaded", body: "uploaded", label: "Your uploaded font" }
 };
 
+/* ============ Google Fonts — open font catalogue (keyless) ============
+   Any family name can be typed: it is loaded by name through the free
+   fonts.googleapis.com CSS API and registered as a usable font.
+   The list below is only a searchable set of popular favourites. */
+var GOOGLE_FONTS = ["Poppins","Montserrat","Roboto","Open Sans","Lato","Inter","Raleway","Oswald","Playfair Display","Merriweather","Lora","PT Serif","Source Sans 3","Nunito","Work Sans","Rubik","DM Sans","DM Serif Display","Bebas Neue","Archivo","Archivo Black","Anton","Barlow","Barlow Condensed","Cabin","Crimson Pro","Dancing Script","Pacifico","Great Vibes","Sacramento","Caveat","Kalam","Amatic SC","Josefin Sans","Quicksand","Comfortaa","Abril Fatface","Alfa Slab One","Bitter","Cardo","Cormorant Garamond","EB Garamond","Fira Sans","Hind","IBM Plex Mono","IBM Plex Serif","Inconsolata","JetBrains Mono","Karla","Libre Baskerville","Libre Franklin","Manrope","Mulish","Noto Sans","Noto Serif","Overpass","Prompt","Sora","Space Grotesk","Spectral","Titillium Web","Ubuntu","Vollkorn","Yanone Kaffeesatz","Zilla Slab"];
+var loadedGF = {};
+function gfKey(name) { return "gf:" + name; }
+function loadGoogleFont(name) {
+  if (loadedGF[name]) return; loadedGF[name] = 1;
+  var l = document.createElement("link");
+  l.rel = "stylesheet"; l.setAttribute("data-gf", name);
+  l.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(name).replace(/%20/g, "+") + ":ital,wght@0,400;0,700;0,900;1,400&display=swap";
+  document.head.appendChild(l);
+}
+function registerGoogleFont(rawName) {
+  var name = String(rawName || "").trim().replace(/\s+/g, " ");
+  if (!name) return null;
+  name = name.split(" ").map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
+  var k = gfKey(name);
+  if (!FONTS[k]) {
+    FONTS[k] = { svg: "'" + name + "', Georgia, 'Times New Roman', serif", ps: "Helvetica", psBold: "Helvetica-Bold", psItalic: "Helvetica-Oblique" };
+    FONT_LABELS[k] = name + " (Google Fonts)";
+  }
+  loadGoogleFont(name);
+  return k;
+}
+function applyGoogleFonts(titleName, bodyName) {
+  var tk = titleName ? registerGoogleFont(titleName) : null;
+  var bk = bodyName ? registerGoogleFont(bodyName) : null;
+  if (!tk && !bk) return false;
+  var T = theme();
+  var curTitle = tk || (state.fontStyle && FONT_PAIRS[state.fontStyle] ? FONT_PAIRS[state.fontStyle].title : T.titleFont);
+  var curBody = bk || (state.fontStyle && FONT_PAIRS[state.fontStyle] ? FONT_PAIRS[state.fontStyle].body : T.bodyFont);
+  FONT_PAIRS.gf = { title: curTitle, body: curBody, label: "Google Fonts · " + (titleName || bodyName) };
+  state.fontStyle = "gf";
+  return true;
+}
+
 /* ================= Design themes =================
    Each theme: typography, page colours, palettes (user/AI selectable),
    per-season scene colours, and a scene() builder returning primitives. */
@@ -872,6 +948,7 @@ var state = {
   setTitle: "",
   setSubtitle: "",
   sizeId: "a4p",
+  customSize: null,     // {w,h} when sizeId === "custom" — any size the user types
   fontStyle: null,        // prompt-chosen font style key (FONT_PAIRS) or null = theme default
   customPalette: null,    // palette built from the USER'S OWN colours (or AI hexes) or null = theme palette
   darkMode: false,        // prompt "dark background"
@@ -908,6 +985,7 @@ function pageColors() {
 }
 function seasonOf(m0) { return SEASON_OF_MONTH[m0]; }
 function pngSize() {
+  if (state.sizeId === "custom" && state.customSize) return { id: "custom", label: "Custom — " + state.customSize.w + " × " + state.customSize.h + " px", w: state.customSize.w, h: state.customSize.h };
   for (var i = 0; i < PNG_SIZES.length; i++) if (PNG_SIZES[i].id === state.sizeId) return PNG_SIZES[i];
   return PNG_SIZES[0];
 }
@@ -1120,16 +1198,18 @@ var OBJECT_DEFS = [
   { id: "grid", name: "Date grid", colorMode: "textline" }
 ];
 function objectDef(id) {
-  for (var i = 0; i < OBJECT_DEFS.length; i++) if (OBJECT_DEFS[i].id === id) return OBJECT_DEFS[i];
+  var base = String(id).split("#")[0];
+  for (var i = 0; i < OBJECT_DEFS.length; i++) if (OBJECT_DEFS[i].id === base) return OBJECT_DEFS[i];
   return null;
 }
+function isCopyId(id) { return String(id).indexOf("#") !== -1; }
 function pageEdits(m0) {
   if (!state.edits[m0]) state.edits[m0] = { order: null, objs: {} };
   return state.edits[m0];
 }
 function objEdit(m0, id) {
   var pe = pageEdits(m0);
-  if (!pe.objs[id]) pe.objs[id] = { dx: 0, dy: 0, scale: 1, hidden: false, locked: false, opacity: 1, font: null, fontScale: 1, color: null };
+  if (!pe.objs[id]) pe.objs[id] = { dx: 0, dy: 0, scale: 1, rot: 0, hidden: false, locked: false, opacity: 1, font: null, fontScale: 1, color: null };
   return pe.objs[id];
 }
 function objOrder(m0) {
@@ -1270,7 +1350,9 @@ function buildPageObjects(m0) {
   // as group transforms, so the primitives stay in design coordinates.
   var out = [];
   objOrder(m0).forEach(function (id) {
-    var prims = buckets[id] || [];
+    var baseId = String(id).split("#")[0];
+    var prims = buckets[baseId] || [];
+    if (isCopyId(id)) prims = JSON.parse(JSON.stringify(prims));
     if (!prims.length && id !== "background") return;
     var e = objEdit(m0, id);
     var def = objectDef(id);
@@ -1293,7 +1375,7 @@ function buildPageObjects(m0) {
         });
       }
     }
-    out.push({ id: id, name: def ? def.name : id, prims: prims, bbox: unionBBox(prims), edit: e });
+    out.push({ id: id, name: (def ? def.name : baseId) + (isCopyId(id) ? " copy" : ""), prims: prims, bbox: unionBBox(prims), edit: e });
   });
   return out;
 }
@@ -1344,13 +1426,13 @@ function primToSVG(p, gradId) {
   return "";
 }
 function svgObjWrap(o, e, inner) {
-  var moved = e.dx || e.dy || e.scale !== 1;
+  var moved = e.dx || e.dy || e.scale !== 1 || e.rot;
   var faded = e.opacity < 1;
   if (!moved && !faded) return inner;
   var b = o.bbox, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
   var s = "<g";
   if (moved) {
-    s += ' transform="translate(' + epsNum(cx + e.dx) + " " + epsNum(cy + e.dy) + ") scale(" + e.scale + ") translate(" + epsNum(-cx) + " " + epsNum(-cy) + ')"';
+    s += ' transform="translate(' + epsNum(cx + e.dx) + " " + epsNum(cy + e.dy) + ")" + (e.rot ? " rotate(" + epsNum(e.rot) + ")" : "") + " scale(" + e.scale + ") translate(" + epsNum(-cx) + " " + epsNum(-cy) + ')"';
   }
   if (faded) s += ' opacity="' + e.opacity + '"';
   return s + ">" + inner + "</g>";
@@ -1487,11 +1569,11 @@ function buildPageEPS(m0) {
       var t = 1 - e.opacity;
       prims = prims.map(function (p) { return epsBlendPrim(p, paper, t); });
     }
-    var moved = e.dx || e.dy || e.scale !== 1;
+    var moved = e.dx || e.dy || e.scale !== 1 || e.rot;
     if (moved) {
       var b = o.bbox, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       lines.push("gsave");
-      lines.push(epsNum(cx + e.dx - e.scale * cx) + " " + epsNum((PH - cy) * (1 - e.scale) - e.dy) + " translate " + epsNum(e.scale) + " " + epsNum(e.scale) + " scale");
+      lines.push(epsNum(cx + e.dx) + " " + epsNum(PH - (cy + e.dy)) + " translate" + (e.rot ? " " + epsNum(-e.rot) + " rotate" : "") + " " + epsNum(-e.scale * cx) + " " + epsNum(-e.scale * (PH - cy)) + " translate " + epsNum(e.scale) + " " + epsNum(e.scale) + " scale");
     }
     prims.forEach(function (p) { lines.push(primToEPS(p)); });
     if (moved) lines.push("grestore");
@@ -1577,6 +1659,9 @@ PNG_SIZES.forEach(function (s) {
   o.value = s.id; o.textContent = s.label;
   sizeSelect.appendChild(o);
 });
+var customOpt = document.createElement("option");
+customOpt.value = "custom"; customOpt.textContent = "Custom size… — any width × height";
+sizeSelect.appendChild(customOpt);
 sizeSelect.value = state.sizeId;
 
 /* Theme buttons */
@@ -1623,7 +1708,35 @@ function buildSwatches() {
     swatchBox.appendChild(b);
   });
   var P = palette();
-  accentName.textContent = P.name + " — accent " + P.accent.toUpperCase() + (state.customPalette ? " (from prompt)" : "");
+  accentName.textContent = P.name + " — accent " + P.accent.toUpperCase() + (state.customPalette ? " (your colours)" : "");
+  syncColourPickers();
+}
+function syncColourPickers() {
+  var P = palette(), C = pageColors();
+  var ap = $("accentPicker"), ah = $("accentHex"), a2p = $("accent2Picker"), a2h = $("accent2Hex");
+  if (ap && document.activeElement !== ap) { ap.value = P.accent; }
+  if (ah && document.activeElement !== ah) { ah.value = P.accent; }
+  if (a2p && document.activeElement !== a2p) { a2p.value = P.accent2; }
+  if (a2h && document.activeElement !== a2h) { a2h.value = P.accent2; }
+  var bp = $("bgPicker"), bh = $("bgHex"), tp = $("textPicker"), th = $("textHex");
+  if (bp && document.activeElement !== bp && state.bgColour) bp.value = state.bgColour;
+  if (bh && document.activeElement !== bh) bh.value = state.bgColour || "";
+  if (tp && document.activeElement !== tp && state.textColour) tp.value = state.textColour;
+  if (th && document.activeElement !== th) th.value = state.textColour || "";
+}
+function wireColourPair(pickerId, hexId, apply) {
+  var pk = $(pickerId), hx = $(hexId);
+  if (!pk || !hx) return;
+  pk.addEventListener("input", function () { hx.value = pk.value; apply(pk.value); });
+  hx.addEventListener("change", function () {
+    var v = validHex(hx.value);
+    if (v) { pk.value = v; hx.value = v; apply(v); } else { hx.value = pk.value; }
+  });
+}
+function applyAccentColours() {
+  var a = $("accentPicker").value, a2 = $("accent2Picker").value;
+  state.customPalette = paletteFromUserColours([a, a2], ["Your colours", "Your colours"]);
+  buildSwatches(); render();
 }
 
 /* ================= Render ================= */
@@ -1785,7 +1898,20 @@ monthSelect.addEventListener("change", function () {
   state.month = parseInt(monthSelect.value, 10); render();
 });
 sizeSelect.addEventListener("change", function () {
-  state.sizeId = sizeSelect.value; render();
+  state.sizeId = sizeSelect.value;
+  var row = $("customSizeRow"); if (row) row.hidden = state.sizeId !== "custom";
+  if (state.sizeId === "custom") readCustomSize();
+  render();
+});
+function readCustomSize() {
+  var w = parseInt($("sizeCustomW").value, 10), h = parseInt($("sizeCustomH").value, 10);
+  if (isNaN(w)) w = 2000; if (isNaN(h)) h = 2828;
+  w = Math.max(100, Math.min(12000, w)); h = Math.max(100, Math.min(12000, h));
+  state.customSize = { w: w, h: h };
+}
+["sizeCustomW", "sizeCustomH"].forEach(function (id) {
+  var el = $(id); if (!el) return;
+  el.addEventListener("input", function () { if (state.sizeId === "custom") { readCustomSize(); render(); } });
 });
 setTitleInput.addEventListener("input", function () { state.setTitle = this.value; render(); });
 setSubtitleInput.addEventListener("input", function () { state.setSubtitle = this.value; render(); });
@@ -2065,6 +2191,21 @@ function parsePrompt(raw) {
   else if (take(/\bsmall\s+text\b/)) { d.bodyScale = 0.88; d.set.bodySize = true; }
   if (take(/\bspaced(?:\s*out)?\s+title\b/) || take(/\bletter[\s-]*spaced\b/)) { d.titleLS = 4; d.set.titleLS = true; }
 
+  /* --- explicit Google Fonts family: "font Poppins" / "font Bebas Neue" ---
+     A named family wins over style words; style words are excluded so the
+     built-in styles keep their exact old behaviour. */
+  var gfM = work.match(/\bfont\s+([a-z]+(?:\s[a-z]+){0,2})/);
+  if (gfM) {
+    var gfStop = { serif: 1, sans: 1, elegant: 1, classic: 1, modern: 1, display: 1, script: 1, slab: 1, mono: 1, monospace: 1, condensed: 1, handwritten: 1, style: 1, styles: 1 };
+    var gfToks = gfM[1].split(" ").filter(function (w) { return !gfStop[w]; });
+    while (gfToks.length && /^(for|the|a|an|on|with|and|in|calendar|set|theme)$/.test(gfToks[gfToks.length - 1])) gfToks.pop();
+    if (gfToks.length && !gfStop[gfToks[0]]) {
+      d.gfName = gfToks.map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
+      d.set.gfFont = true;
+      take(/\bfont\s+[a-z]+(?:\s[a-z]+){0,2}/);
+    }
+  }
+
   /* --- font style words (earliest mention wins) --- */
   var fontRes = [
     ["script", /\bhandwritten\b|\bhandwriting\b|\bscript\b|\bcalligraphy\b/],
@@ -2140,6 +2281,7 @@ function parsePrompt(raw) {
   });
   if (d.set.textColour) d.chips.push({ label: "Text · " + d.textColour.toUpperCase(), hex: d.textColour });
   if (d.set.photo) d.chips.push({ label: "Photo · " + d.photoQuery });
+  if (d.set.gfFont) d.chips.push({ label: "Font · Google · " + d.gfName });
   if (d.set.fontStyle) d.chips.push({ label: "Font · " + FONT_PAIRS[d.fontStyle].label });
   if (d.set.titleSize) d.chips.push({ label: d.titleScale > 1 ? "Big title" : "Small title" });
   if (d.set.titleWeight) d.chips.push({ label: "Bold title" });
@@ -2170,6 +2312,7 @@ function applyDesign(d) {
   if (d.set.bodySize) state.bodyScale = d.bodyScale;
   if (d.set.titleLS) state.titleLS = d.titleLS;
   if (d.set.fontStyle) state.fontStyle = d.fontStyle;
+  if (d.set.gfFont) applyGoogleFonts(d.gfName, null);
   if (d.set.darkMode) state.darkMode = d.darkMode;
   if (d.set.bgGradient) state.bgGradient = true;
   if (d.set.month) state.month = d.month;
@@ -2341,6 +2484,26 @@ function applyAIAssist(p, alreadySet) {
   return applied;
 }
 
+var refineGoBtn = $("refineGo");
+if (refineGoBtn) refineGoBtn.addEventListener("click", function () {
+  var text = $("refineText").value.trim();
+  var st = $("refineStatus");
+  if (!text) { st.textContent = "Describe the change first — one aspect is enough, e.g. “accent #123abc”."; return; }
+  var d = parsePrompt(text);
+  applyDesign(d);
+  var box = $("refineChips");
+  box.innerHTML = "";
+  d.chips.forEach(function (c) {
+    var sp = document.createElement("span"); sp.className = "chip";
+    if (c.hex) { var dot = document.createElement("span"); dot.className = "cdot"; dot.style.background = c.hex; sp.appendChild(dot); }
+    sp.appendChild(document.createTextNode(c.label)); box.appendChild(sp);
+  });
+  box.hidden = d.chips.length === 0;
+  var unk = $("refineUnknown");
+  if (d.unknown && d.unknown.length) { unk.textContent = "Not understood: " + d.unknown.join(", ") + " — those words were ignored, nothing else changed."; unk.hidden = false; }
+  else unk.hidden = true;
+  st.textContent = d.chips.length ? "Refined — only the named aspect(s) changed; everything else in the current design was kept." : "Nothing in that refine matched — the design is unchanged.";
+});
 promptGo.addEventListener("click", function () {
   var text = promptText.value.trim();
   if (!text) {
@@ -2707,20 +2870,23 @@ function renderProps() {
   html += '<div class="prop-row"><label for="propX">X</label><input type="number" id="propX" step="1" value="' + Math.round(tb.x) + '">' +
           '<label for="propY" style="flex-basis:20px">Y</label><input type="number" id="propY" step="1" value="' + Math.round(tb.y) + '"></div>';
   html += '<div class="prop-row"><label>Size</label><span class="prop-val" id="propSizeVal">' + Math.round(tb.w) + " × " + Math.round(tb.h) + "</span></div>";
-  html += '<div class="prop-row"><label for="propScale">Scale</label><input type="range" id="propScaleR" min="25" max="350" step="1" value="' + Math.round(e.scale * 100) + '"><input type="number" id="propScale" min="25" max="350" step="1" value="' + Math.round(e.scale * 100) + '"><span class="unit">%</span></div>';
-  html += '<div class="prop-row"><label for="propOpacity">Opacity</label><input type="range" id="propOpacity" min="10" max="100" step="1" value="' + Math.round(e.opacity * 100) + '"><span class="prop-val" id="propOpacityVal">' + Math.round(e.opacity * 100) + "%</span></div>";
+  html += '<div class="prop-row"><label for="propScale">Scale</label><input type="range" id="propScaleR" min="10" max="500" step="1" value="' + Math.round(e.scale * 100) + '"><input type="number" id="propScale" min="10" max="500" step="1" value="' + Math.round(e.scale * 100) + '"><span class="unit">%</span></div>';
+  html += '<div class="prop-row"><label for="propRot">Rotate</label><input type="range" id="propRotR" min="-180" max="180" step="1" value="' + Math.round(e.rot || 0) + '"><input type="number" id="propRot" min="-180" max="180" step="1" value="' + Math.round(e.rot || 0) + '"><span class="unit">°</span></div>';
+  html += '<div class="prop-row"><label for="propOpacity">Opacity</label><input type="range" id="propOpacity" min="0" max="100" step="1" value="' + Math.round(e.opacity * 100) + '"><span class="prop-val" id="propOpacityVal">' + Math.round(e.opacity * 100) + "%</span></div>";
   if (hasText) {
     html += '<div class="prop-row"><label for="propFont">Font</label><select id="propFont">' + fontOptions(e.font) + "</select></div>";
-    html += '<div class="prop-row"><label for="propFontScale">Text size</label><input type="range" id="propFontScale" min="50" max="200" step="1" value="' + Math.round(e.fontScale * 100) + '"><span class="prop-val" id="propFontScaleVal">' + Math.round(e.fontScale * 100) + "%</span></div>";
+    html += '<div class="prop-row"><label for="propFontScale">Text size</label><input type="range" id="propFontScale" min="25" max="400" step="1" value="' + Math.round(e.fontScale * 100) + '"><span class="prop-val" id="propFontScaleVal">' + Math.round(e.fontScale * 100) + "%</span></div>";
   }
   if (canColor) {
-    html += '<div class="prop-row"><label for="propColor">Colour</label><input type="color" id="propColor" value="' + (e.color || effectiveColor(o)) + '"><span class="prop-val">' + (e.color ? e.color.toUpperCase() : "design colour") + "</span>" +
+    html += '<div class="prop-row"><label for="propColor">Colour</label><input type="color" id="propColor" value="' + (e.color || effectiveColor(o)) + '"><input type="text" id="propColorHex" value="' + (e.color || effectiveColor(o)) + '" spellcheck="false" aria-label="Colour hex value" style="flex:1;min-width:0">' +
       (e.color ? '<button type="button" class="mini-btn" id="propColorReset">Reset</button>' : "") + "</div>";
   } else if (o.id === "header") {
     html += '<p class="hint">The header art is a multi-colour scene — recolour the whole design from Templates / Palette, or describe colours in a prompt.</p>';
   } else if (o.id === "background" && state.photoBg) {
     html += '<p class="hint">A photo fills the background right now — remove the photo (Background tab) to recolour the paper.</p>';
   }
+  html += '<div class="prop-row"><button type="button" class="mini-btn" id="propDup">Duplicate object</button>' +
+          (isCopyId(o.id) ? '<button type="button" class="mini-btn" id="propDelCopy">Delete this copy</button>' : "") + "</div>";
   html += '<div class="prop-row checks"><label><input type="checkbox" id="propHidden"' + (e.hidden ? " checked" : "") + "> Hidden</label>" +
           '<label><input type="checkbox" id="propLocked"' + (e.locked ? " checked" : "") + "> Locked</label></div>";
   body.innerHTML = html;
@@ -2785,6 +2951,14 @@ function renderProps() {
     });
   }
   if (canColor) {
+    var colorHexEl = $("propColorHex");
+    if (colorHexEl) {
+      colorHexEl.addEventListener("change", function () {
+        var v = validHex(colorHexEl.value);
+        var dd = selData(); if (!dd) return;
+        if (v) { pushUndo(); dd.e.color = v; render(); } else { renderProps(); }
+      });
+    }
     var colorEl = $("propColor"), colorPushed = false;
     if (colorEl) {
       colorEl.addEventListener("input", function () {
@@ -2803,6 +2977,45 @@ function renderProps() {
       render();
     });
   }
+  var rotR = $("propRotR"), rotN = $("propRot");
+  function bindRot(el, other) {
+    if (!el) return;
+    el.addEventListener("focus", function () { pushUndo(); });
+    el.addEventListener("input", function () {
+      var dd = selData(); if (!dd) return;
+      var v = parseFloat(el.value); if (isNaN(v)) return;
+      dd.e.rot = Math.max(-180, Math.min(180, v));
+      if (other) other.value = el.value;
+      renderStageFast();
+    });
+    el.addEventListener("change", function () { render(); });
+  }
+  bindRot(rotR, rotN); bindRot(rotN, rotR);
+  var dupBtn = $("propDup");
+  if (dupBtn) dupBtn.addEventListener("click", function () {
+    var dd = selData(); if (!dd) return;
+    pushUndo();
+    var pe = pageEdits(state.month), order = objOrder(state.month);
+    var base = String(dd.o.id).split("#")[0], n = 2, newId;
+    do { newId = base + "#" + n; n++; } while (pe.objs[newId]);
+    var src = objEdit(state.month, dd.o.id);
+    var cp = JSON.parse(JSON.stringify(src));
+    cp.dx = epsNum((cp.dx || 0) + 40); cp.dy = epsNum((cp.dy || 0) + 40);
+    pe.objs[newId] = cp;
+    order.splice(order.indexOf(dd.o.id) + 1, 0, newId);
+    selObj = newId;
+    render();
+  });
+  var delBtn = $("propDelCopy");
+  if (delBtn) delBtn.addEventListener("click", function () {
+    var dd = selData(); if (!dd) return;
+    pushUndo();
+    var pe = pageEdits(state.month), order = objOrder(state.month);
+    var ix = order.indexOf(dd.o.id); if (ix !== -1) order.splice(ix, 1);
+    delete pe.objs[dd.o.id];
+    selObj = null;
+    render();
+  });
   var hidEl = $("propHidden"), lockEl = $("propLocked");
   if (hidEl) hidEl.addEventListener("change", function () {
     pushUndo();
@@ -2920,6 +3133,32 @@ window.CAL = {
 
 /* ================= Init ================= */
 buildSwatches();
+wireColourPair("accentPicker", "accentHex", applyAccentColours);
+wireColourPair("accent2Picker", "accent2Hex", applyAccentColours);
+wireColourPair("bgPicker", "bgHex", function (v) { state.bgColour = v; render(); });
+wireColourPair("textPicker", "textHex", function (v) { state.textColour = v; render(); });
+var gfList = $("gfList");
+if (gfList) GOOGLE_FONTS.forEach(function (n) { var o = document.createElement("option"); o.value = n; gfList.appendChild(o); });
+var gfApplyBtn = $("gfApply");
+if (gfApplyBtn) gfApplyBtn.addEventListener("click", function () {
+  var t = $("gfTitleInput").value, b = $("gfBodyInput").value;
+  if (applyGoogleFonts(t, b)) {
+    $("gfStatus").textContent = "Using Google Fonts: " + [t, b].filter(Boolean).join(" / ") + " — loaded by name; also available per-object in the editor's Font list.";
+    $("gfClear").hidden = false;
+    render();
+  } else {
+    $("gfStatus").textContent = "Type at least one family name first — any Google Fonts family works.";
+  }
+});
+var gfClearBtn = $("gfClear");
+if (gfClearBtn) gfClearBtn.addEventListener("click", function () {
+  if (state.fontStyle === "gf") state.fontStyle = null;
+  $("gfTitleInput").value = ""; $("gfBodyInput").value = ""; gfClearBtn.hidden = true;
+  $("gfStatus").textContent = "Google fonts cleared — back to the theme fonts.";
+  render();
+});
+var bgR = $("bgPickerReset"); if (bgR) bgR.addEventListener("click", function () { state.bgColour = null; syncColourPickers(); render(); });
+var txR = $("textPickerReset"); if (txR) txR.addEventListener("click", function () { state.textColour = null; syncColourPickers(); render(); });
 render();
 
 /* ================= Self-test (?selftest=1) ================= */
