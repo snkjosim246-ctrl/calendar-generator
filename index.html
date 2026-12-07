@@ -451,7 +451,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
       <div class="tab-page" id="tab-templates">
         <div class="group">
-          <span class="flabel" id="styleLabel">Design theme</span>
+          <span class="flabel" id="styleLabel">Examples — tap one to load it as editable elements</span>
           <div class="styles" role="group" aria-labelledby="styleLabel" id="styleGrid"></div>
         </div>
         <div class="group">
@@ -494,6 +494,25 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           <div class="seg" role="group" aria-labelledby="weekLabel">
             <button type="button" id="weekSun" aria-pressed="true">Sunday</button>
             <button type="button" id="weekMon" aria-pressed="false">Monday</button>
+          </div>
+        </div>
+        <div class="group">
+          <span class="flabel" id="artPosLabel">Art position — the prompt can set this too</span>
+          <div class="seg" role="group" aria-labelledby="artPosLabel" style="flex-wrap:wrap">
+            <button type="button" id="artTop" aria-pressed="true">Top</button>
+            <button type="button" id="artBottom" aria-pressed="false">Bottom</button>
+            <button type="button" id="artLeft" aria-pressed="false">Left</button>
+            <button type="button" id="artRight" aria-pressed="false">Right</button>
+            <button type="button" id="artNone" aria-pressed="false">None</button>
+          </div>
+          <div class="hint">The same artwork, placed where you say: the grid and titles reflow around it. Every element stays editable in the Studio editor below.</div>
+        </div>
+        <div class="group">
+          <span class="flabel" id="titleAlignLabel">Month name alignment</span>
+          <div class="seg" role="group" aria-labelledby="titleAlignLabel">
+            <button type="button" id="taLeft" aria-pressed="true">Left</button>
+            <button type="button" id="taCenter" aria-pressed="false">Centre</button>
+            <button type="button" id="taRight" aria-pressed="false">Right</button>
           </div>
         </div>
         <div class="group">
@@ -927,9 +946,45 @@ var THEMES = {
       summer: { mark: "#d9a441" },
       autumn: { mark: "#b56a3c" }
     }
+  },
+  party: {
+    name: "Party Balloons", sub: "Balloons, bunting & confetti",
+    titleFont: "sans", bodyFont: "sans",
+    paper: "#fffaf2", ink: "#3a2c4a", muted: "#a08bb0", line: "#eee0d8",
+    onScene: "#3a2c4a",
+    palettes: [
+      { name: "Candy Pop", accent: "#e05299", accent2: "#7d4bb5" },
+      { name: "Sky Party", accent: "#2e8fd9", accent2: "#e05252" },
+      { name: "Sunny Day", accent: "#e8862e", accent2: "#2e9e6b" },
+      { name: "Berry Fun", accent: "#b83a7d", accent2: "#3a5fb8" }
+    ],
+    seasons: {
+      winter: { sky: ["#bcd8f2", "#eef6fd"], b1: "#e05299", b2: "#7d4bb5", b3: "#2e8fd9", cloud: "#ffffff", conf: "#e8a13c" },
+      spring: { sky: ["#a8dcf2", "#f2fbff"], b1: "#e87a9c", b2: "#5db85d", b3: "#e8a13c", cloud: "#ffffff", conf: "#e05299" },
+      summer: { sky: ["#7ec8f2", "#e8faff"], b1: "#e05252", b2: "#e8862e", b3: "#2e8fd9", cloud: "#ffffff", conf: "#7d4bb5" },
+      autumn: { sky: ["#f2c99a", "#fdf3e3"], b1: "#c96a2e", b2: "#b83a7d", b3: "#7d4bb5", cloud: "#fff8ee", conf: "#2e9e6b" }
+    }
+  },
+  night: {
+    name: "Night Sky", sub: "Moon, stars & quiet hills",
+    titleFont: "serif", bodyFont: "sans",
+    paper: "#f6f4ee", ink: "#232742", muted: "#8d90a8", line: "#ddd9e8",
+    onScene: "#ffffff",
+    palettes: [
+      { name: "Indigo Night", accent: "#5d6fc4", accent2: "#2c3560" },
+      { name: "Plum Dusk", accent: "#8a5fb0", accent2: "#3c2654" },
+      { name: "Teal Night", accent: "#2e8a9c", accent2: "#173f4d" },
+      { name: "Rose Dusk", accent: "#c45d7d", accent2: "#5c2c42" }
+    ],
+    seasons: {
+      winter: { sky: ["#1d2440", "#3a4470"], moon: "#f4f1e2", star: "#fdf6d8", hill1: "#2c3560", hill2: "#171c33" },
+      spring: { sky: ["#232a52", "#46548c"], moon: "#f6f2df", star: "#fdf6d8", hill1: "#33406e", hill2: "#1c2342" },
+      summer: { sky: ["#1a2050", "#3d4a8a"], moon: "#faf5e0", star: "#fff8dc", hill1: "#2c3a75", hill2: "#151b3d" },
+      autumn: { sky: ["#2a2140", "#54406e"], moon: "#f6ecd8", star: "#fdeec9", hill1: "#3d2f5c", hill2: "#211a38" }
+    }
   }
 };
-var THEME_ORDER = ["mountains", "ocean", "botanical", "geometric", "minimal"];
+var THEME_ORDER = ["mountains", "ocean", "botanical", "geometric", "minimal", "party", "night"];
 
 var PNG_SIZES = [
   { id: "a4p", label: "A4 Portrait — 2480 × 3508 px (300 DPI)", w: 2480, h: 3508 },
@@ -962,6 +1017,8 @@ var state = {
   titleLS: 0,             // extra letter-spacing for titles ("spaced out")
   uploadedFont: null,     // {name, dataUrl, format} when a font file is loaded
   projectName: "",        // toolbar project name — names the set ZIP when set
+  layout: { art: "top", titleAlign: "left" }, // prompt-composed placement: art region + month-name alignment
+  calm: false,            // prompt density word ("minimal detail") — scenes draw fewer decorative extras
   edits: {}               // Studio editor per-page object edits: edits[m0] = {order, objs}
 };
 function theme() { return THEMES[state.theme]; }
@@ -1009,7 +1066,7 @@ function leafPrim(cx, cy, len, angDeg, fill) {
   return { t: "ellipse", cx: cx, cy: cy, rx: Math.round(len * 0.22), ry: Math.round(len * 0.5), rot: angDeg, fill: fill };
 }
 
-function sceneMountains(m0, S, P, rand) {
+function sceneMountains(m0, S, P, rand, env) {
   var prims = [
     { t: "rect", x: 0, y: 0, w: PW, h: BAND_H, grad: [[0, S.sky[0]], [1, S.sky[1]]] },
     { t: "circle", cx: Math.round(880 + rand() * 160), cy: Math.round(130 + rand() * 40), r: 58, fill: S.sun },
@@ -1024,12 +1081,13 @@ function sceneMountains(m0, S, P, rand) {
     }
   } else {
     var treeCol = blend(S.near, "#000000", 0.28);
-    for (i = 0; i < 14; i++) {
+    var treeN = (env && env.calm) ? 5 : 14;
+    for (i = 0; i < treeN; i++) {
       x = 30 + rand() * (PW - 60);
       var th = 30 + rand() * 22, tw = 15 + rand() * 6;
       prims.push({ t: "polygon", pts: [[x, BAND_H], [x + tw, BAND_H], [x + tw / 2, BAND_H - th]], fill: treeCol });
     }
-    if (season === "spring" || season === "autumn") {
+    if ((season === "spring" || season === "autumn") && !(env && env.calm)) {
       for (i = 0; i < 3; i++) {
         var bx = 620 + rand() * 380, by = 90 + rand() * 90, bs = 13 + rand() * 6;
         prims.push({ t: "line", x1: bx - bs, y1: by, x2: bx - 2, y2: by - bs * 0.55, stroke: blend(S.near, "#000000", 0.1), sw: 4, cap: "round" });
@@ -1040,7 +1098,7 @@ function sceneMountains(m0, S, P, rand) {
   return prims;
 }
 
-function sceneOcean(m0, S, P, rand) {
+function sceneOcean(m0, S, P, rand, env) {
   var prims = [
     { t: "rect", x: 0, y: 0, w: PW, h: BAND_H, grad: [[0, S.sky[0]], [1, S.sky[1]]] },
     { t: "circle", cx: Math.round(280 + rand() * 140), cy: 128, r: seasonOf(m0) === "summer" ? 64 : 54, fill: S.sun }
@@ -1050,7 +1108,8 @@ function sceneOcean(m0, S, P, rand) {
     prims.push({ t: "polygon", pts: wavePts(rand, -20, PW + 20, 330 + i * 68, 15 + rand() * 9, 2.2, rand() * 6.28), fill: S.waves[i] });
   }
   var sparkle = blend(S.waves[3], "#ffffff", 0.45);
-  for (i = 0; i < 16; i++) {
+  var sparkN = (env && env.calm) ? 5 : 16;
+  for (i = 0; i < sparkN; i++) {
     prims.push({ t: "circle", cx: Math.round(40 + rand() * (PW - 80)), cy: Math.round(478 + rand() * 105), r: Math.round(2 + rand() * 3), fill: sparkle });
   }
   prims.push({ t: "rect", x: 0, y: BAND_H - 10, w: PW, h: 10, fill: P.accent });
@@ -1130,7 +1189,77 @@ function sceneMinimal(m0, S, P, rand, env) {
   return prims;
 }
 
-var SCENES = { mountains: sceneMountains, ocean: sceneOcean, botanical: sceneBotanical, geometric: sceneGeometric, minimal: sceneMinimal };
+function balloonPrims(cx, cy, s, fill, stringCol) {
+  var out = [];
+  out.push({ t: "ellipse", cx: cx, cy: cy, rx: Math.round(46 * s), ry: Math.round(58 * s), fill: fill });
+  out.push({ t: "ellipse", cx: Math.round(cx - 16 * s), cy: Math.round(cy - 22 * s), rx: Math.round(13 * s), ry: Math.round(20 * s), fill: blend(fill, "#ffffff", 0.38) });
+  out.push({ t: "polygon", pts: [[Math.round(cx - 7 * s), Math.round(cy + 56 * s)], [Math.round(cx + 7 * s), Math.round(cy + 56 * s)], [cx, Math.round(cy + 68 * s)]], fill: fill });
+  out.push({ t: "line", x1: cx, y1: Math.round(cy + 68 * s), x2: Math.round(cx - 10 * s), y2: Math.round(cy + 112 * s), stroke: stringCol, sw: 2.5, cap: "round" });
+  out.push({ t: "line", x1: Math.round(cx - 10 * s), y1: Math.round(cy + 112 * s), x2: cx, y2: Math.round(cy + 156 * s), stroke: stringCol, sw: 2.5, cap: "round" });
+  return out;
+}
+function sceneParty(m0, S, P, rand, env) {
+  var prims = [
+    { t: "rect", x: 0, y: 0, w: PW, h: BAND_H, grad: [[0, S.sky[0]], [1, S.sky[1]]] }
+  ];
+  var i, x, y;
+  [[210, 128, 1], [640, 88, 0.7], [1010, 156, 0.9], [430, 226, 0.55], [890, 252, 0.6]].forEach(function (c) {
+    prims.push({ t: "ellipse", cx: c[0], cy: c[1], rx: Math.round(86 * c[2]), ry: Math.round(30 * c[2]), fill: S.cloud });
+    prims.push({ t: "ellipse", cx: Math.round(c[0] + 52 * c[2]), cy: Math.round(c[1] + 8 * c[2]), rx: Math.round(60 * c[2]), ry: Math.round(22 * c[2]), fill: S.cloud });
+  });
+  // bunting strung across the top
+  var cols = [S.b1, S.b2, S.b3, S.conf, P.accent];
+  var stringCol = blend(S.b2, "#000000", 0.2);
+  var top = [];
+  for (i = 0; i <= 10; i++) top.push([60 + i * 112, 20 + Math.round(Math.sin(i / 10 * Math.PI) * 22)]);
+  for (i = 0; i < 10; i++) {
+    prims.push({ t: "line", x1: top[i][0], y1: top[i][1], x2: top[i + 1][0], y2: top[i + 1][1], stroke: stringCol, sw: 3 });
+    var mxp = Math.round((top[i][0] + top[i + 1][0]) / 2), myp = Math.round((top[i][1] + top[i + 1][1]) / 2);
+    prims.push({ t: "polygon", pts: [[mxp - 22, myp], [mxp + 22, myp + 4], [mxp, myp + 40]], fill: cols[i % cols.length] });
+  }
+  var spots = [[170, 250, 1.0, S.b1], [400, 205, 0.78, S.b3], [660, 265, 1.1, S.b2], [920, 215, 0.82, S.conf], [1120, 262, 0.95, S.b1]];
+  spots.forEach(function (sp) {
+    prims = prims.concat(balloonPrims(sp[0] + Math.round((rand() - 0.5) * 30), sp[1] + Math.round((rand() - 0.5) * 24), sp[2], sp[3], stringCol));
+  });
+  if (!env || !env.calm) {
+    for (i = 0; i < 26; i++) {
+      x = Math.round(30 + rand() * (PW - 60)); y = Math.round(120 + rand() * 290);
+      if (i % 3 === 0) prims.push({ t: "rect", x: x, y: y, w: 12, h: 6, fill: cols[i % cols.length] });
+      else prims.push({ t: "circle", cx: x, cy: y, r: 4.5, fill: cols[i % cols.length] });
+    }
+  }
+  prims.push({ t: "rect", x: 0, y: BAND_H - 10, w: PW, h: 10, fill: P.accent });
+  return prims;
+}
+function starPrim(cx, cy, r, fill) {
+  var pts = [], i, a, rr;
+  for (i = 0; i < 8; i++) {
+    a = Math.PI / 4 * i - Math.PI / 2;
+    rr = i % 2 === 0 ? r : r * 0.42;
+    pts.push([Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr)]);
+  }
+  return { t: "polygon", pts: pts, fill: fill };
+}
+function sceneNight(m0, S, P, rand, env) {
+  var prims = [
+    { t: "rect", x: 0, y: 0, w: PW, h: BAND_H, grad: [[0, S.sky[0]], [1, S.sky[1]]] }
+  ];
+  var i, nStars = (env && env.calm) ? 40 : 90;
+  for (i = 0; i < nStars; i++) {
+    prims.push({ t: "circle", cx: Math.round(rand() * PW), cy: Math.round(rand() * (BAND_H - 130)), r: Math.round(1.5 + rand() * 2), fill: blend(S.star, S.sky[1], rand() * 0.45) });
+  }
+  for (i = 0; i < 6; i++) {
+    prims.push(starPrim(Math.round(80 + rand() * (PW - 160)), Math.round(50 + rand() * 300), Math.round(9 + rand() * 7), S.star));
+  }
+  prims.push({ t: "circle", cx: 990, cy: 150, r: 62, fill: S.moon });
+  prims.push({ t: "circle", cx: 1024, cy: 132, r: 54, fill: S.sky[0] });
+  prims.push({ t: "polygon", pts: ridgePts(rand, -20, PW + 20, 470, 60, 5), fill: S.hill1 });
+  prims.push({ t: "polygon", pts: ridgePts(rand, -20, PW + 20, 545, 50, 6), fill: S.hill2 });
+  prims.push({ t: "rect", x: 0, y: BAND_H - 10, w: PW, h: 10, fill: P.accent });
+  return prims;
+}
+
+var SCENES = { mountains: sceneMountains, ocean: sceneOcean, botanical: sceneBotanical, geometric: sceneGeometric, minimal: sceneMinimal, party: sceneParty, night: sceneNight };
 
 /* When the user supplied his own colours, the scene itself is rebuilt
    from them (HSL shades of HIS colour), instead of the theme's fixed
@@ -1161,6 +1290,14 @@ function deriveScene(S) {
     out.third = hslShade(a, -44);
   } else if (state.theme === "minimal") {
     out.mark = a;
+  } else if (state.theme === "party") {
+    out.sky = [hslShade(a, 40), hslShade(a, 56)];
+    out.b1 = a; out.b2 = a2; out.b3 = blend(a, a2, 0.5);
+    out.cloud = "#ffffff"; out.conf = hslShade(a2, 16);
+  } else if (state.theme === "night") {
+    out.sky = [hslShade(a, -38), hslShade(a, -16)];
+    out.moon = hslShade(a2, 52); out.star = hslShade(a2, 56);
+    out.hill1 = hslShade(a, -24); out.hill2 = hslShade(a, -42);
   }
   return out;
 }
@@ -1174,6 +1311,7 @@ function textOn(hex) {
 function bandColors(T, S) {
   // [top colour, bottom colour] of the scene band, for text contrast.
   if (state.theme === "mountains" || state.theme === "ocean") return [S.sky[0], state.theme === "mountains" ? S.near : S.waves[3]];
+  if (state.theme === "party" || state.theme === "night") return [S.sky[0], S.sky[1]];
   if (state.theme === "geometric") return [S.bg, S.bg];
   if (state.theme === "botanical") return [S.bg[0], S.bg[1]];
   var pc = pageColors();
@@ -1261,10 +1399,129 @@ function xformBBox(b, e) {
   return { x: cx - w / 2 + e.dx, y: cy - h / 2 + e.dy, w: w, h: h };
 }
 
+/* ================= Composition: placement =================
+   Subject art is authored once in canonical band space (PW × BAND_H).
+   The prompt's arrangement words choose the REGION the art is placed
+   into — top band, bottom band, left column, right column, or none —
+   and the art's primitives are geometrically placed into that region.
+   Circles become ellipses when the region's aspect differs; half-discs
+   become polygon arcs. The same elements, composed where the words
+   say — not a fixed template with the art glued to the top. */
+function placePrims(prims, R) {
+  if (!R) return [];
+  if (R.x === 0 && R.y === 0 && R.w === PW && R.h === BAND_H) return prims;
+  var sx = R.w / PW, sy = R.h / BAND_H;
+  var ratio = Math.max(sx, sy) / Math.min(sx, sy);
+  if (ratio > 1.6 && R.h > R.w) {
+    /* Tall region (side column): stretching the wide band into it would
+       squash every shape, so the band is turned a quarter turn and
+       cover-fitted instead — a rigid rotation + uniform scale, so
+       circles stay circles and every shape keeps its proportions. The
+       overflow is clipped by the serializers (see artClipRegion). */
+    var s = Math.max(R.w / BAND_H, R.h / PW);
+    var ox = R.x + (R.w - BAND_H * s) / 2, oy = R.y + (R.h - PW * s) / 2;
+    function RX(x, y) { return Math.round(ox + (BAND_H - y) * s); }
+    function RY(x, y) { return Math.round(oy + x * s); }
+    return prims.map(function (p) {
+      var q = {}, k;
+      for (k in p) q[k] = p[k];
+      switch (p.t) {
+        case "rect": case "image":
+          q.x = RX(p.x, p.y + p.h); q.y = RY(p.x, p.y);
+          q.w = Math.round(p.h * s); q.h = Math.round(p.w * s); break;
+        case "circle":
+          q.cx = RX(p.cx, p.cy); q.cy = RY(p.cx, p.cy); q.r = Math.round(p.r * s); break;
+        case "ellipse":
+          q.cx = RX(p.cx, p.cy); q.cy = RY(p.cx, p.cy);
+          q.rx = Math.round(p.ry * s); q.ry = Math.round(p.rx * s); break;
+        case "semi": {
+          var pts = [], i, a;
+          for (i = 0; i <= 12; i++) { a = Math.PI + (Math.PI * i) / 12; var px = p.cx + Math.cos(a) * p.r, py = p.cy + Math.sin(a) * p.r; pts.push([RX(px, py), RY(px, py)]); }
+          q = { t: "polygon", pts: pts, fill: p.fill };
+          if (p.alpha != null) q.alpha = p.alpha;
+          break;
+        }
+        case "line":
+          q.x1 = RX(p.x1, p.y1); q.y1 = RY(p.x1, p.y1); q.x2 = RX(p.x2, p.y2); q.y2 = RY(p.x2, p.y2);
+          q.sw = Math.max(1, Math.round(p.sw * s)); break;
+        case "polygon":
+          q.pts = p.pts.map(function (pt) { return [RX(pt[0], pt[1]), RY(pt[0], pt[1])]; }); break;
+        case "text":
+          q.x = RX(p.x, p.y); q.y = RY(p.x, p.y); q.size = Math.round(p.size * s); break;
+      }
+      return q;
+    });
+  }
+  function X(x) { return Math.round(R.x + x * sx); }
+  function Y(y) { return Math.round(R.y + y * sy); }
+  return prims.map(function (p) {
+    var q = {}, k;
+    for (k in p) q[k] = p[k];
+    switch (p.t) {
+      case "rect": case "image":
+        q.x = X(p.x); q.y = Y(p.y); q.w = Math.round(p.w * sx); q.h = Math.round(p.h * sy); break;
+      case "circle":
+        if (p.stroke && !p.fill) { /* stroke-only rings keep their shape in both serializers */
+          q.cx = X(p.cx); q.cy = Y(p.cy); q.r = Math.round(p.r * (sx + sy) / 2);
+        }
+        else if (Math.abs(sx - sy) < 0.02) { q.cx = X(p.cx); q.cy = Y(p.cy); q.r = Math.round(p.r * sx); }
+        else { q.t = "ellipse"; q.cx = X(p.cx); q.cy = Y(p.cy); q.rx = Math.round(p.r * sx); q.ry = Math.round(p.r * sy); delete q.r; }
+        break;
+      case "ellipse":
+        q.cx = X(p.cx); q.cy = Y(p.cy); q.rx = Math.round(p.rx * sx); q.ry = Math.round(p.ry * sy); break;
+      case "semi": {
+        var pts = [], i, a;
+        for (i = 0; i <= 12; i++) { a = Math.PI + (Math.PI * i) / 12; pts.push([X(p.cx + Math.cos(a) * p.r), Y(p.cy + Math.sin(a) * p.r)]); }
+        q = { t: "polygon", pts: pts, fill: p.fill };
+        if (p.alpha != null) q.alpha = p.alpha;
+        break;
+      }
+      case "line":
+        q.x1 = X(p.x1); q.y1 = Y(p.y1); q.x2 = X(p.x2); q.y2 = Y(p.y2); q.sw = Math.max(1, Math.round(p.sw * (sx + sy) / 2)); break;
+      case "polygon":
+        q.pts = p.pts.map(function (pt) { return [X(pt[0]), Y(pt[1])]; }); break;
+      case "text":
+        q.x = X(p.x); q.y = Y(p.y); q.size = Math.round(p.size * sy); break;
+    }
+    return q;
+  });
+}
+/* The page region the header art must be clipped to, when the art was
+   cover-fitted into a side column (its rotated bounds overflow the
+   column). Null when no clipping is needed. Shared by both serializers
+   so SVG, PNG and EPS crop identically. */
+function artClipRegion() {
+  if (state.photoBg) return null;
+  var art = (state.layout && state.layout.art) || "top";
+  if (art !== "left" && art !== "right") return null;
+  var R = art === "left" ? { x: 0, y: 0, w: 452, h: PH } : { x: PW - 452, y: 0, w: 452, h: PH };
+  var sx = R.w / PW, sy = R.h / BAND_H;
+  return (Math.max(sx, sy) / Math.min(sx, sy) > 1.6) ? R : null;
+}
+/* Page geometry for each art placement: the text/grid column, the
+   header baselines, the month-name baseline and the footer position
+   all reflow around the art region. */
+function layoutGeom(artPos) {
+  switch (artPos) {
+    case "bottom": return { hx0: MX, hx1: PW - MX, headY: 104, subY: 148, monthY: 262, gridTop: 352, gridBottom: 1104, footY: PH - 38, footCx: PW / 2, overArt: false, footOnArt: true };
+    case "left": return { hx0: 510, hx1: PW - 58, headY: 104, subY: 148, monthY: 250, gridTop: 336, gridBottom: 1540, footY: 1656, footCx: (510 + PW - 58) / 2, overArt: false, footOnArt: false };
+    case "right": return { hx0: 58, hx1: PW - 510, headY: 104, subY: 148, monthY: 250, gridTop: 336, gridBottom: 1540, footY: 1656, footCx: (58 + PW - 510) / 2, overArt: false, footOnArt: false };
+    case "none": return { hx0: MX, hx1: PW - MX, headY: 110, subY: 154, monthY: 272, gridTop: 364, gridBottom: 1560, footY: 1692, footCx: PW / 2, overArt: false, footOnArt: false };
+    default: return { hx0: MX, hx1: PW - MX, headY: 84, subY: 126, monthY: 550, gridTop: GRID_TOP, gridBottom: GRID_BOTTOM, footY: FOOT_Y, footCx: PW / 2, overArt: true, footOnArt: false };
+  }
+}
+
 function buildPageObjects(m0) {
   var T = theme(), P = palette(), S = deriveScene(T.seasons[seasonOf(m0)]);
   var C = pageColors();
   var rand = mulberry(pageSeed(m0));
+  var LAY = state.layout || { art: "top", titleAlign: "left" };
+  var artPos = state.photoBg ? "top" : (LAY.art || "top");
+  var artRegion = artPos === "top" ? { x: 0, y: 0, w: PW, h: BAND_H }
+    : artPos === "bottom" ? { x: 0, y: PH - 560, w: PW, h: 560 }
+    : artPos === "left" ? { x: 0, y: 0, w: 452, h: PH }
+    : artPos === "right" ? { x: PW - 452, y: 0, w: 452, h: PH } : null;
+  var G = layoutGeom(artPos);
   var buckets = { background: [], header: [], title: [], subtitle: [], decoration: [], weekdays: [], grid: [] };
   var basePrim = state.bgGradient
     ? { t: "rect", x: 0, y: 0, w: PW, h: PH, grad: [[0, shade(C.paper, state.darkMode ? 9 : 5)], [1, shade(C.paper, state.darkMode ? -13 : -8)]] }
@@ -1277,50 +1534,63 @@ function buildPageObjects(m0) {
     buckets.background.push({ t: "image", x: 0, y: 0, w: PW, h: PH, href: state.photoBg.src });
     buckets.background.push({ t: "rect", x: 0, y: 0, w: PW, h: BAND_H, fill: C.paper, alpha: 0.30 });
     buckets.background.push({ t: "rect", x: 0, y: BAND_H - 40, w: PW, h: PH - BAND_H + 40, fill: C.paper, alpha: 0.88 });
-  } else {
-    buckets.header = SCENES[state.theme](m0, S, P, rand, { line: C.line });
+  } else if (artRegion) {
+    buckets.header = placePrims(SCENES[state.theme](m0, S, P, rand, { line: C.line, calm: state.calm }), artRegion);
   }
 
   var bc = bandColors(T, S);
   var lightBand = (state.theme === "botanical" || state.theme === "minimal");
-  var topCol = lightBand ? T.onScene : textOn(bc[0]);
-  var botCol = lightBand ? T.onScene : textOn(bc[1]);
-  if (state.darkMode && state.theme === "minimal") { topCol = C.ink; botCol = C.ink; }
-  if (state.photoBg) { topCol = C.ink; botCol = C.ink; bc = [C.paper, C.paper]; }
+  var topCol, seasonCol, subCol, monthCol;
+  if (G.overArt) {
+    topCol = lightBand ? T.onScene : textOn(bc[0]);
+    monthCol = lightBand ? T.onScene : textOn(bc[1]);
+    seasonCol = blend(topCol, bc[0], 0.30);
+    subCol = blend(topCol, bc[0], 0.18);
+  } else {
+    /* Header texts sit on the paper in this composition — the art has
+       moved to the bottom / side / away, so ink colours apply. */
+    topCol = C.ink; monthCol = C.ink; seasonCol = C.muted; subCol = C.muted;
+  }
+  if (state.darkMode && state.theme === "minimal") { topCol = C.ink; monthCol = C.ink; }
+  if (state.photoBg) { topCol = C.ink; monthCol = C.ink; bc = [C.paper, C.paper]; }
   var pair = state.fontStyle ? FONT_PAIRS[state.fontStyle] : null;
   var titleFont = pair ? pair.title : T.titleFont;
   var bodyFont = pair ? pair.body : T.bodyFont;
   var titleLS = state.titleLS || (pair && pair.ls) || 0;
   var titleWeight = state.titleWeight || 700;
+  var tAlign = LAY.titleAlign || "left";
+  var titleX = tAlign === "center" ? Math.round((G.hx0 + G.hx1) / 2) : tAlign === "right" ? G.hx1 : G.hx0;
+  var titleAnchor = tAlign === "center" ? "middle" : tAlign === "right" ? "end" : "start";
 
   // Header text block
   if (state.setTitle) {
-    buckets.title.push({ t: "text", x: MX, y: 84, str: state.setTitle.toUpperCase(), size: Math.round(27 * state.titleScale), font: titleFont, weight: titleWeight, ls: titleLS, fill: topCol, anchor: "start" });
+    buckets.title.push({ t: "text", x: G.hx0, y: G.headY, str: state.setTitle.toUpperCase(), size: Math.round(27 * state.titleScale), font: titleFont, weight: titleWeight, ls: titleLS, fill: topCol, anchor: "start" });
   }
-  buckets.subtitle.push({ t: "text", x: PW - MX, y: 84, str: (SEASON_LABEL[seasonOf(m0)] + " · " + state.year).toUpperCase(), size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 600, fill: blend(topCol, bc[0], 0.30), anchor: "end" });
+  buckets.subtitle.push({ t: "text", x: G.hx1, y: G.headY, str: (SEASON_LABEL[seasonOf(m0)] + " · " + state.year).toUpperCase(), size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 600, fill: seasonCol, anchor: "end" });
   if (state.setSubtitle) {
-    buckets.subtitle.push({ t: "text", x: MX, y: 126, str: state.setSubtitle, size: Math.round(29 * state.titleScale), font: titleFont, weight: 400, italic: (titleFont === "serif" || titleFont === "elegant" || titleFont === "classic" || titleFont === "script"), fill: blend(topCol, bc[0], 0.18), anchor: "start" });
+    buckets.subtitle.push({ t: "text", x: G.hx0, y: G.subY, str: state.setSubtitle, size: Math.round(29 * state.titleScale), font: titleFont, weight: 400, italic: (titleFont === "serif" || titleFont === "elegant" || titleFont === "classic" || titleFont === "script"), fill: subCol, anchor: "start" });
   }
-  buckets.decoration.push({ t: "rect", x: MX, y: 446, w: 118, h: 9, fill: P.accent });
-  buckets.title.push({ t: "text", x: MX, y: 550, str: MONTHS[m0], size: Math.round(106 * state.titleScale), font: titleFont, weight: titleWeight, ls: titleLS, fill: botCol, anchor: "start" });
+  var ruleX = tAlign === "center" ? titleX - 59 : tAlign === "right" ? G.hx1 - 118 : G.hx0;
+  buckets.decoration.push({ t: "rect", x: ruleX, y: G.monthY + 30, w: 118, h: 9, fill: P.accent });
+  buckets.title.push({ t: "text", x: titleX, y: G.monthY, str: MONTHS[m0], size: Math.round(106 * state.titleScale), font: titleFont, weight: titleWeight, ls: titleLS, fill: monthCol, anchor: titleAnchor });
 
-  // Month grid
-  var cellW = (PW - MX * 2) / 7;
+  // Month grid — inside the content column the composition leaves for it
+  var cellW = (G.hx1 - G.hx0) / 7;
   var grid = buildGrid(state.year, m0, state.weekStart);
   var rows = grid.length / 7;
-  var gridH = GRID_BOTTOM - (GRID_TOP + DOW_H);
+  var gridH = G.gridBottom - (G.gridTop + DOW_H);
   var cellH = gridH / rows;
   var i, dow;
   for (i = 0; i < 7; i++) {
     dow = (state.weekStart + i) % 7;
     var weekend = (dow === 0 || dow === 6);
-    buckets.weekdays.push({ t: "text", x: MX + cellW * ((i % 7) + 0.5), y: GRID_TOP + 38, str: DOW_SHORT[dow], size: Math.round(29 * state.bodyScale), font: bodyFont, weight: 700, fill: weekend ? P.accent : C.muted, anchor: "middle" });
+    buckets.weekdays.push({ t: "text", x: G.hx0 + cellW * ((i % 7) + 0.5), y: G.gridTop + 38, str: DOW_SHORT[dow], size: Math.round(29 * state.bodyScale), font: bodyFont, weight: 700, fill: weekend ? P.accent : C.muted, anchor: "middle" });
   }
-  buckets.weekdays.push({ t: "line", x1: MX, y1: GRID_TOP + DOW_H, x2: PW - MX, y2: GRID_TOP + DOW_H, stroke: P.accent, sw: 3 });
+  buckets.weekdays.push({ t: "line", x1: G.hx0, y1: G.gridTop + DOW_H, x2: G.hx1, y2: G.gridTop + DOW_H, stroke: P.accent, sw: 3 });
   if (state.theme !== "minimal") {
     for (i = 1; i < rows; i++) {
-      var ly = GRID_TOP + DOW_H + cellH * i;
-      buckets.grid.push({ t: "line", x1: MX, y1: Math.round(ly), x2: PW - MX, y2: Math.round(ly), stroke: C.line, sw: 1 });
+      var ly = G.gridTop + DOW_H + cellH * i;
+      buckets.grid.push({ t: "line", x1: G.hx0, y1: Math.round(ly), x2: G.hx1, y2: Math.round(ly), stroke: C.line, sw: 1 });
     }
   }
   var daySize = Math.round(cellH * 0.37 * state.bodyScale);
@@ -1331,18 +1601,20 @@ function buildPageObjects(m0) {
     var we = (dowOfDay === 0 || dowOfDay === 6);
     buckets.grid.push({
       t: "text",
-      x: MX + cellW * ((i % 7) + 0.5),
-      y: GRID_TOP + DOW_H + cellH * Math.floor(i / 7) + cellH * 0.64,
+      x: G.hx0 + cellW * ((i % 7) + 0.5),
+      y: G.gridTop + DOW_H + cellH * Math.floor(i / 7) + cellH * 0.64,
       str: String(d), size: daySize, font: bodyFont, weight: we ? 700 : 500,
       fill: we ? P.accent : C.ink, anchor: "middle"
     });
   }
 
-  // Footer
-  buckets.decoration.push({ t: "circle", cx: PW / 2 - 26, cy: 1658, r: 4.5, fill: P.accent2 });
-  buckets.decoration.push({ t: "circle", cx: PW / 2, cy: 1658, r: 4.5, fill: P.accent });
-  buckets.decoration.push({ t: "circle", cx: PW / 2 + 26, cy: 1658, r: 4.5, fill: P.accent2 });
-  buckets.decoration.push({ t: "text", x: PW / 2, y: FOOT_Y, str: (state.setTitle || T.name) + "  ·  " + MONTHS[m0] + " " + state.year, size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 400, fill: C.muted, anchor: "middle" });
+  // Footer — centred on the content column; on the art itself when the
+  // art sits at the bottom (the footer then uses the band's contrast colour)
+  var footCol = G.footOnArt ? textOn(bc[1]) : C.muted;
+  buckets.decoration.push({ t: "circle", cx: G.footCx - 26, cy: G.footY - 34, r: 4.5, fill: P.accent2 });
+  buckets.decoration.push({ t: "circle", cx: G.footCx, cy: G.footY - 34, r: 4.5, fill: P.accent });
+  buckets.decoration.push({ t: "circle", cx: G.footCx + 26, cy: G.footY - 34, r: 4.5, fill: P.accent2 });
+  buckets.decoration.push({ t: "text", x: G.footCx, y: G.footY, str: (state.setTitle || T.name) + "  ·  " + MONTHS[m0] + " " + state.year, size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 400, fill: footCol, anchor: "middle" });
 
   // Assemble in this page's paint order, applying the editor overrides
   // (font / text size / colour) into the primitives themselves. The
@@ -1441,6 +1713,7 @@ function buildPageSVG(m0) {
   var objs = buildPageObjects(m0);
   var uid = "p" + m0 + "-";
   var defs = "", body = "", gi = 0;
+  var clipR = artClipRegion();
   objs.forEach(function (o) {
     if (o.edit.hidden) return;
     var inner = "";
@@ -1454,7 +1727,12 @@ function buildPageSVG(m0) {
         inner += primToSVG(p, null);
       }
     });
-    body += svgObjWrap(o, o.edit, inner);
+    var wrapped = svgObjWrap(o, o.edit, inner);
+    if (o.id === "header" && clipR) {
+      defs += '<clipPath id="' + uid + 'clip"><rect x="' + clipR.x + '" y="' + clipR.y + '" width="' + clipR.w + '" height="' + clipR.h + '"/></clipPath>';
+      wrapped = '<g clip-path="url(#' + uid + 'clip)">' + wrapped + "</g>";
+    }
+    body += wrapped;
   });
   if (state.uploadedFont) {
     /* Embed the user's font so downloaded SVGs and PNG renders keep it. */
@@ -1561,6 +1839,11 @@ function buildPageEPS(m0) {
   objs.forEach(function (o) {
     var e = o.edit;
     if (e.hidden) return;
+    var clipR = (o.id === "header") ? artClipRegion() : null;
+    if (clipR) {
+      lines.push("gsave");
+      lines.push("newpath " + epsNum(clipR.x) + " " + epsNum(PH - (clipR.y + clipR.h)) + " " + epsNum(clipR.w) + " " + epsNum(clipR.h) + " rectclip");
+    }
     var prims = o.prims;
     if (e.opacity < 1) {
       /* PostScript has no group alpha: approximate object opacity by
@@ -1577,6 +1860,7 @@ function buildPageEPS(m0) {
     }
     prims.forEach(function (p) { lines.push(primToEPS(p)); });
     if (moved) lines.push("grestore");
+    if (clipR) lines.push("grestore");
   });
   lines.push("showpage");
   lines.push("%%EOF");
@@ -1678,9 +1962,12 @@ THEME_ORDER.forEach(function (key) {
                 '<span class="ssub">' + T.sub + '</span>' +
                 '<span class="strip"><i style="background:' + T.paper + ';border:1px solid #3a4353"></i>' + strip + '</span>';
   b.addEventListener("click", function () {
+    /* An example loads as a fresh composition of editable elements:
+       default placement, no leftover per-page edits. */
     state.theme = key; state.accentIdx = 0; state.customPalette = null;
     state.bgColour = null; state.textColour = null;
-    refreshStyleButtons(); buildSwatches(); render();
+    state.layout = { art: "top", titleAlign: "left" }; state.calm = false; state.edits = {};
+    refreshStyleButtons(); buildSwatches(); syncLayoutSegs(); render();
   });
   styleGrid.appendChild(b);
 });
@@ -1931,6 +2218,23 @@ segWire($("weekSun"), $("weekMon"),
   function () { state.weekStart = 0; render(); },
   function () { state.weekStart = 1; render(); });
 
+/* Composition controls: art position + month-name alignment. The same
+   state the prompt parser writes, so hand and prompt stay in sync. */
+function syncLayoutSegs() {
+  [["artTop", "top"], ["artBottom", "bottom"], ["artLeft", "left"], ["artRight", "right"], ["artNone", "none"]].forEach(function (pr) {
+    var b = $(pr[0]); if (b) b.setAttribute("aria-pressed", state.layout.art === pr[1] ? "true" : "false");
+  });
+  [["taLeft", "left"], ["taCenter", "center"], ["taRight", "right"]].forEach(function (pr) {
+    var b = $(pr[0]); if (b) b.setAttribute("aria-pressed", state.layout.titleAlign === pr[1] ? "true" : "false");
+  });
+}
+[["artTop", "top"], ["artBottom", "bottom"], ["artLeft", "left"], ["artRight", "right"], ["artNone", "none"]].forEach(function (pr) {
+  $(pr[0]).addEventListener("click", function () { state.layout.art = pr[1]; syncLayoutSegs(); render(); });
+});
+[["taLeft", "left"], ["taCenter", "center"], ["taRight", "right"]].forEach(function (pr) {
+  $(pr[0]).addEventListener("click", function () { state.layout.titleAlign = pr[1]; syncLayoutSegs(); render(); });
+});
+
 /* ================= Prompt design system =================
    Layer 1 — LOCAL PARSER (primary): deterministic word matching, no
    key, no network. The same prompt always yields the same design:
@@ -2056,6 +2360,11 @@ var STOPWORDS = {};
  "contemporary handwritten handwriting script calligraphy photo picture pictures image images slab monospace typewriter condensed " +
  "spaced letters spacing big large huge small own file files upload uploaded fetch fetched bring narrow").split(" ").forEach(function (w) { STOPWORDS[w] = 1; });
 Object.keys(COLOUR_WORDS).forEach(function (w) { STOPWORDS[w] = 1; });
+/* Everyday framing words and lone shade modifiers: understood as
+   context, never listed as failures. */
+["wall", "nature", "natural", "themed", "theme", "monthly", "yearly", "annual",
+ "bright", "vivid", "soft", "deep", "pale", "pastel", "dark", "light",
+ "move", "put", "place", "shift"].forEach(function (w) { STOPWORDS[w] = 1; });
 
 function capWord(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
@@ -2138,7 +2447,7 @@ function parsePrompt(raw) {
      colour, and "no photo background" capture the word "no" itself as the
      photo subject. Exclusions are recorded and enforced on the mentions
      (below) and on the applied design (applyDesign). */
-  var excludedHexes = [], negPhoto = false, negGradient = false;
+  var excludedHexes = [], negPhoto = false, negGradient = false, negArt = false;
   d.excludeDark = false; d.excludeLight = false;
   work = work.replace(/\b(?:no|not|without|never)\b([^,;.]{0,60})/g, function (whole, tail) {
     var span = " " + tail + " ";
@@ -2152,11 +2461,13 @@ function parsePrompt(raw) {
     if (/\blight\b/.test(span) && (/\b(colours?|tones?|shades?|background|bg)\b/.test(span) || words.length <= 2)) d.excludeLight = true;
     if (/\bphoto\b|\bpicture\b|\bimage\b/.test(span)) negPhoto = true;
     if (/\bgradient\b/.test(span)) negGradient = true;
+    if (/\bart\b|\bartwork\b|\bheader\b/.test(span)) negArt = true;
     return " ";
   });
   d.excludedHexes = excludedHexes;
   if (negPhoto) d.negPhoto = true;
   if (negGradient) d.negGradient = true;
+  if (negArt) { d.artPos = "none"; d.set.layout = true; }
 
   /* --- photo background: "photo of X", "X photo background" --- */
   var photoSubject = null;
@@ -2200,6 +2511,8 @@ function parsePrompt(raw) {
       ["ocean", /\bocean\b|\bsea\b|\bbeach\b|\bwaves?\b|\bcoastal\b|\bseaside\b|\bnautical\b/],
       ["botanical", /\bbotanical\b|\bfloral\b|\bflowers?\b|\bgarden\b|\bleaves\b|\bblooms?\b|\bplants?\b|\bflora\b/],
       ["geometric", /\bgeometric\b|\bbauhaus\b|\babstract\b|\bshapes?\b/],
+      ["party", /\bballoons?\b|\bparty\b|\bbirthday\b|\bcelebration\b|\bconfetti\b|\bkids?\b|\bchildren\b/],
+      ["night", /\bstars?\b|\bnight\b|\bmoon\b|\bstarry\b|\bgalaxy\b/],
       ["minimal", /\bminimal(?:ist)?\b|\bzen\b|\bclean\b|\bsimple\b|\bplain\b/]
     ];
     var bestTheme = null, bestAt = Infinity;
@@ -2207,7 +2520,50 @@ function parsePrompt(raw) {
       var mm = work.match(pair[1]);
       if (mm && mm.index < bestAt) { bestAt = mm.index; bestTheme = pair[0]; }
     });
-    if (bestTheme) { d.theme = bestTheme; d.set.theme = true; take(themeRes.filter(function (p) { return p[0] === bestTheme; })[0][1]); }
+    if (bestTheme) {
+      d.theme = bestTheme; d.set.theme = true;
+      /* every mention of the winning subject is consumed, so a second
+         subject word ("birthday" after "kids") never falls through as
+         "not understood" */
+      var tre = themeRes.filter(function (p) { return p[0] === bestTheme; })[0][1];
+      work = work.replace(new RegExp(tre.source, "g"), " ");
+    }
+  }
+
+  /* --- arrangement: the prompt PLACES the elements ---
+     Placement phrases are read as composition instructions and applied
+     by buildPageObjects as real geometry (art region, title alignment),
+     never as a preset pick. "big month name" sizes the name without
+     eating the word the placement phrase needs. */
+  var bigName = work.match(/\b(big|large|huge)\s+(?=month\s+name\b|name\b)/);
+  if (bigName) { d.titleScale = 1.28; d.set.titleSize = true; work = work.replace(bigName[0], " "); }
+  if (!d.artPos) {
+    var artMatch = work.match(/\b(?:art|artwork|header|scene|picture|waves?|ocean|sea|mountains?|balloons?|stars?|flowers?|leaves|pattern|design|shapes?)\b[^,;.]{0,28}?\b(?:at the |on the )?(bottom|top|left|right)\b/);
+    if (artMatch) { d.artPos = artMatch[1]; d.set.layout = true; work = work.replace(artMatch[0], " "); }
+  }
+  if (!d.artPos) {
+    var barePos = work.match(/\b(?:at|on) the (bottom|top)\b/);
+    if (barePos) { d.artPos = barePos[1]; d.set.layout = true; work = work.replace(barePos[0], " "); }
+  }
+  if (!d.artPos) {
+    var sidePos = work.match(/\b(left|right)[ -]?(?:side|column|panel)\b/);
+    if (sidePos) { d.artPos = sidePos[1]; d.set.layout = true; work = work.replace(sidePos[0], " "); }
+  }
+  var titlePosM = work.match(/\b(?:month(?:'s)?\s+)?(?:name|title|heading)\b[^,;.]{0,25}?\b(?:on the |at the )?(left|right|cent(?:er|re)d?)\b/);
+  if (titlePosM) {
+    d.titleAlign = titlePosM[1].indexOf("cent") === 0 ? "center" : titlePosM[1];
+    d.set.layout = true;
+    work = work.replace(titlePosM[0], " ");
+  }
+  if (!d.titleAlign) {
+    var revPos = work.match(/\bcent(?:er|re)d?\b[^,;.]{0,20}?\b(?:month|title|name|heading)\b/);
+    if (revPos) { d.titleAlign = "center"; d.set.layout = true; work = work.replace(revPos[0], " "); }
+  }
+  /* density: "minimal" naming calm detail when another subject won the
+     theme (when minimal IS the theme it is already consumed above) */
+  if (d.theme !== "minimal" && /\bminimal(?:ist)?\b|\bcalm\b|\bsparse\b/.test(work)) {
+    d.calm = true; d.set.calm = true;
+    work = work.replace(/\bminimal(?:ist)?\b|\bcalm\b|\bsparse\b/g, " ");
   }
 
   /* --- size & weight words ("big bold title", "small text") --- */
@@ -2340,6 +2696,9 @@ function parsePrompt(raw) {
   if (d.set.weekStart) d.chips.push({ label: "Week starts " + (d.weekStart === 1 ? "Monday" : "Sunday") });
   if (d.set.darkMode) d.chips.push({ label: d.darkMode ? "Dark background" : "Light background" });
   if (d.set.bgGradient) d.chips.push({ label: "Gradient background" });
+  if (d.set.layout && d.artPos) d.chips.push({ label: "Art · " + capWord(d.artPos) });
+  if (d.set.layout && d.titleAlign) d.chips.push({ label: "Name · " + capWord(d.titleAlign) });
+  if (d.set.calm) d.chips.push({ label: "Calm detail" });
   if (d.set.title) d.chips.push({ label: "Title · “" + d.title + "”" });
   if (d.set.subtitle) d.chips.push({ label: "Subtitle · “" + d.subtitle + "”" });
   if (d.excludedHexes && d.excludedHexes.length) d.excludedHexes.forEach(function (hx) { d.chips.push({ label: "Excluded colour · " + hx.toUpperCase(), hex: hx }); });
@@ -2369,6 +2728,11 @@ function applyDesign(d) {
   if (d.set.fontStyle) state.fontStyle = d.fontStyle;
   if (d.set.gfFont) applyGoogleFonts(d.gfName, null);
   if (d.set.darkMode) state.darkMode = d.darkMode;
+  if (d.set.layout) {
+    if (d.artPos) state.layout.art = d.artPos;
+    if (d.titleAlign) state.layout.titleAlign = d.titleAlign;
+  }
+  if (d.set.calm) state.calm = true;
   if (d.set.bgGradient) state.bgGradient = true;
   if (d.set.month) state.month = d.month;
   if (d.fullYear) state.view = "set";
@@ -2493,6 +2857,7 @@ function syncControlsFromState() {
   $("viewSingle").setAttribute("aria-pressed", state.view === "single" ? "true" : "false");
   $("weekSun").setAttribute("aria-pressed", state.weekStart === 0 ? "true" : "false");
   $("weekMon").setAttribute("aria-pressed", state.weekStart === 1 ? "true" : "false");
+  syncLayoutSegs();
   refreshStyleButtons();
   buildSwatches();
 }
@@ -2584,6 +2949,11 @@ promptGo.addEventListener("click", function () {
   }
   /* Layer 1 — the local parser always runs first and always wins. */
   var d = parsePrompt(text);
+  /* A fresh prompt composes from defaults: no placement or density
+     leaks in from the previous design. (Refine is the path that keeps
+     the current composition and changes only what it names.) */
+  state.layout = { art: "top", titleAlign: "left" };
+  state.calm = false;
   applyDesign(d);
   renderChips(d, null);
   var nothingMatched = d.chips.length === 0;
