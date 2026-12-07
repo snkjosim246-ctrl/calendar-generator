@@ -245,151 +245,308 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     color:#b8f0c0;padding:14px;margin:14px 0 0;font-size:13px;
   }
   footer.note{color:var(--muted);font-size:12.5px;padding:14px 2px 0}
+
+  /* ================= Calendar Studio — editor chrome (Phase A) ================= */
+  .toolbar{
+    display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:10px 12px;margin-bottom:14px;
+  }
+  .toolbar .brand{font-size:19px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .toolbar .brand .gold{color:var(--gold)}
+  #projectName{flex:1 1 180px;min-width:140px}
+  .tb-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+  .tb-btn{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 13px;font-weight:600;font-size:13.5px;min-height:2.6rem;
+  }
+  .tb-btn:hover{border-color:var(--gold)}
+  .tb-btn[aria-pressed="true"]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+  .tb-btn:disabled{opacity:.45;cursor:default}
+  .tb-btn:disabled:hover{border-color:var(--line)}
+  .export-wrap{position:relative}
+  .export-wrap .dl{min-height:2.6rem}
+  .export-menu{
+    position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:250px;
+    background:var(--panel-2);border:1px solid var(--gold);border-radius:10px;
+    padding:6px;box-shadow:0 14px 40px rgba(0,0,0,.55);
+  }
+  .export-menu[hidden]{display:none}
+  .em-item{
+    display:block;width:100%;text-align:left;background:transparent;border:0;color:var(--ink);
+    border-radius:7px;padding:10px 11px;font-size:14px;font-weight:600;min-height:2.6rem;
+  }
+  .em-item:hover{background:var(--field)}
+  .em-item.strong{color:var(--gold-soft)}
+
+  .editor{
+    display:grid;grid-template-columns:302px minmax(0,1fr) 302px;
+    gap:14px;align-items:start;
+  }
+  .editor>*{min-width:0;min-height:0}
+  .centre-col{min-width:0}
+  @media (max-width:1220px){ .editor{grid-template-columns:262px minmax(0,1fr) 262px} }
+  .left-panel,.right-panel{
+    position:sticky;top:10px;max-height:calc(100vh - 20px);overflow-y:auto;
+    scrollbar-width:thin;
+  }
+  .prompt-inner{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:14px}
+  .prompt-inner h2{
+    margin:0 0 12px;font-size:12px;font-weight:700;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--gold);
+  }
+
+  .tabs{display:flex;gap:4px;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:3px;margin-bottom:14px}
+  .tab-btn{
+    flex:1;border:0;background:transparent;color:var(--muted);border-radius:6px;
+    padding:7px 2px;font-size:12.5px;font-weight:700;min-height:2.3rem;
+  }
+  .tab-btn[aria-selected="true"]{background:var(--gold);color:var(--gold-ink)}
+  .tab-btn:not([aria-selected="true"]):hover{color:var(--ink)}
+  .tab-page[hidden]{display:none}
+
+  .stage-wrap{position:relative;width:100%;max-width:620px;margin:0 auto}
+  .stage-wrap .page-large{width:100%;max-width:none}
+  #overlay{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .ov-bg{fill:#ffffff;fill-opacity:0;pointer-events:all}
+  .ov-hit{fill:#ffffff;fill-opacity:0;pointer-events:all;cursor:move}
+  .ov-hit:hover{fill-opacity:.08}
+  .ov-sel{fill:none;stroke:var(--gold);stroke-width:3;stroke-dasharray:11 8;pointer-events:none}
+  .ov-handle{fill:var(--gold);stroke:#0e1116;stroke-width:2.5;cursor:nwse-resize}
+
+  .thumb-label{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+  .set-grid{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px;margin-top:0;scrollbar-width:thin;max-width:100%}
+  .set-grid .thumb{flex:0 0 104px}
+  .ed-status{margin-top:6px}
+  .ed-status .hint{min-height:1.1em}
+
+  .layers{display:flex;flex-direction:column;gap:6px}
+  .layer-row{
+    display:flex;align-items:center;gap:6px;background:var(--panel-2);
+    border:1px solid var(--line);border-radius:8px;padding:5px 7px;
+  }
+  .layer-row.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+  .layer-row.is-hidden{opacity:.55}
+  .lyr-eye,.lyr-lock,.lyr-mv{
+    background:transparent;border:1px solid transparent;color:var(--ink);
+    border-radius:6px;min-height:2rem;min-width:2rem;padding:2px 4px;font-size:13px;line-height:1;
+  }
+  .lyr-eye:hover,.lyr-lock:hover,.lyr-mv:hover{border-color:var(--gold)}
+  .lyr-name{
+    flex:1;text-align:left;background:transparent;border:0;color:var(--ink);
+    font-size:13.5px;font-weight:600;padding:4px 2px;min-height:2rem;
+  }
+  .lyr-btns{display:flex;gap:2px}
+
+  .prop-name{font-size:15px;font-weight:700;margin-bottom:10px}
+  .prop-name .tag{
+    font-size:11px;font-weight:700;color:var(--gold-ink);background:var(--gold);
+    border-radius:99px;padding:2px 8px;vertical-align:2px;margin-left:4px;
+  }
+  .prop-row{
+    display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;
+  }
+  .prop-row label{flex:0 0 74px;color:var(--muted);font-weight:600}
+  .prop-row input[type="number"]{flex:1;min-width:0;padding:6px 8px;font-size:13.5px}
+  .prop-row input[type="range"]{flex:1;min-width:60px;accent-color:var(--gold)}
+  .prop-row select{flex:1;min-width:0;padding:6px 8px;font-size:13.5px}
+  .prop-row input[type="color"]{
+    width:44px;height:34px;padding:2px;background:var(--field);
+    border:1px solid var(--line);border-radius:7px;
+  }
+  .prop-row .prop-val{color:var(--muted);font-size:12.5px;white-space:nowrap}
+  .prop-row .unit{color:var(--muted)}
+  .prop-row.checks{gap:16px}
+  .prop-row.checks label{flex:none;display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:600}
+  .prop-row.checks input[type="checkbox"]{width:17px;height:17px;accent-color:var(--gold)}
+  .mini-btn{
+    background:var(--field);border:1px solid var(--line);color:var(--ink);
+    border-radius:6px;padding:4px 9px;font-size:12px;font-weight:600;min-height:1.9rem;
+  }
+  .mini-btn:hover{border-color:var(--gold)}
+
+  #editorRoot.preview{grid-template-columns:minmax(0,1fr)}
+  #editorRoot.preview .left-panel,#editorRoot.preview .right-panel{display:none}
+  #editorRoot.preview #overlay{display:none}
+  #editorRoot.preview .stage-wrap{max-width:760px}
+
+  @media (max-width:900px){
+    .editor{display:flex;flex-direction:column;align-items:stretch}
+    .centre-col{order:-1}
+    .stage{width:100%}
+    .left-panel,.right-panel{position:static;max-height:none;overflow:visible;width:100%}
+    .toolbar .brand{font-size:17px}
+    .tb-actions{margin-left:0}
+    .stage-wrap{max-width:100%}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <header class="top">
-    <h1>Calendar <span class="gold">Generator</span></h1>
-    <p>One prompt builds the full 12-month set — designed vector pages (SVG + EPS) with PNG renders.</p>
-  </header>
-
-  <!-- ============ PROMPT MODE ============ -->
-  <section class="panel prompt-panel" aria-label="Prompt mode">
-    <h2>✨ Prompt — one prompt, the whole year set</h2>
-    <label class="flabel" for="promptText">Describe the calendar set you want</label>
-    <textarea id="promptText" rows="3" placeholder="e.g. 2027 calendar, photo of mountains, #123abc and gold, big bold title, week starts Monday"></textarea>
-    <div class="hint">No key needed: the app reads your words itself — year, month, theme, colours, background (dark / light / gradient) and font style are matched exactly, every time. Words it cannot match are listed honestly below the result.</div>
-    <div class="prompt-row">
-      <button type="button" class="dl primary" id="promptGo">Generate from prompt</button>
+  <!-- ============ TOOLBAR ============ -->
+  <div class="toolbar">
+    <div class="brand">📅 Calendar <span class="gold">Studio</span></div>
+    <input type="text" id="projectName" maxlength="60" placeholder="Project name (optional — names the set ZIP)" aria-label="Project name" />
+    <div class="tb-actions">
+      <button type="button" class="tb-btn" id="undoBtn" disabled>↩ Undo</button>
+      <button type="button" class="tb-btn" id="redoBtn" disabled>↪ Redo</button>
+      <button type="button" class="tb-btn" id="previewBtn" aria-pressed="false">👁 Preview</button>
+      <div class="export-wrap">
+        <button type="button" class="dl primary" id="exportBtn" aria-haspopup="true">Export ▾</button>
+        <div class="export-menu" id="exportMenu" hidden>
+          <button type="button" class="em-item strong" id="dlSet">⬇ Full Set — ZIP (36 files)</button>
+          <button type="button" class="em-item" id="dlSvg">Page SVG</button>
+          <button type="button" class="em-item" id="dlEps">Page EPS</button>
+          <button type="button" class="em-item" id="dlPng">Page PNG</button>
+          <button type="button" class="em-item" id="dlJpg">Page JPG</button>
+        </div>
+      </div>
     </div>
-    <div class="chips" id="promptChips" hidden></div>
-    <div class="prompt-unknown" id="promptUnknown" hidden></div>
-    <div class="ai-row" id="aiAssistRow" hidden>
-      <input type="checkbox" id="aiAssist" />
-      <label for="aiAssist">AI assist for mood phrases <span class="hint" style="display:block">Optional: Gemini suggests palette colours and a font for phrases the app cannot map itself (like “sunset beach vibe”). Its suggestions are checked and fitted into the design system before use, and labelled “AI” below. Dates are never taken from the AI.</span></label>
-    </div>
-    <div id="promptKeyRow" hidden>
-      <label class="flabel" for="promptKey">Your Gemini API key — only for the optional AI assist (stored only in this browser)</label>
-      <input type="password" id="promptKey" placeholder="Paste your Gemini API key" autocomplete="off" />
-      <div class="hint">Get a free key at aistudio.google.com → “Get API key”. The key is kept in this browser and used only to call Google. Plain prompts work fully without it.</div>
-    </div>
-    <div class="prompt-status" id="promptStatus" role="status"></div>
-  </section>
+  </div>
 
-  <div class="layout">
+  <div class="editor" id="editorRoot">
 
-    <!-- ============ CONTROLS ============ -->
-    <section class="panel" aria-label="Calendar controls">
-      <h2>Controls</h2>
+    <!-- ============ LEFT PANEL ============ -->
+    <aside class="panel left-panel" aria-label="Design controls">
 
-      <div class="group">
-        <div class="row2">
-          <div>
-            <label class="flabel" for="yearInput">Year (1900–2100)</label>
-            <input type="number" id="yearInput" min="1900" max="2100" step="1" value="2027" />
+      <!-- ============ PROMPT MODE ============ -->
+      <section class="prompt-panel prompt-inner" aria-label="Prompt mode">
+        <h2>✨ Prompt — one prompt, the whole year set</h2>
+        <label class="flabel" for="promptText">Describe the calendar set you want</label>
+        <textarea id="promptText" rows="3" placeholder="e.g. 2027 calendar, photo of mountains, #123abc and gold, big bold title, week starts Monday"></textarea>
+        <div class="hint">No key needed: the app reads your words itself — year, month, theme, colours, background (dark / light / gradient) and font style are matched exactly, every time. Words it cannot match are listed honestly below the result.</div>
+        <div class="prompt-row">
+          <button type="button" class="dl primary" id="promptGo">Generate from prompt</button>
+        </div>
+        <div class="chips" id="promptChips" hidden></div>
+        <div class="prompt-unknown" id="promptUnknown" hidden></div>
+        <div class="ai-row" id="aiAssistRow" hidden>
+          <input type="checkbox" id="aiAssist" />
+          <label for="aiAssist">AI assist for mood phrases <span class="hint" style="display:block">Optional: Gemini suggests palette colours and a font for phrases the app cannot map itself (like “sunset beach vibe”). Its suggestions are checked and fitted into the design system before use, and labelled “AI” below. Dates are never taken from the AI.</span></label>
+        </div>
+        <div id="promptKeyRow" hidden>
+          <label class="flabel" for="promptKey">Your Gemini API key — only for the optional AI assist (stored only in this browser)</label>
+          <input type="password" id="promptKey" placeholder="Paste your Gemini API key" autocomplete="off" />
+          <div class="hint">Get a free key at aistudio.google.com → “Get API key”. The key is kept in this browser and used only to call Google. Plain prompts work fully without it.</div>
+        </div>
+        <div class="prompt-status" id="promptStatus" role="status"></div>
+      </section>
+
+      <div class="tabs" role="tablist" aria-label="Control panels">
+        <button type="button" class="tab-btn" data-tab="templates" aria-selected="true">Templates</button>
+        <button type="button" class="tab-btn" data-tab="layout" aria-selected="false">Layout</button>
+        <button type="button" class="tab-btn" data-tab="text" aria-selected="false">Text</button>
+        <button type="button" class="tab-btn" data-tab="background" aria-selected="false">Background</button>
+      </div>
+
+      <div class="tab-page" id="tab-templates">
+        <div class="group">
+          <span class="flabel" id="styleLabel">Design theme</span>
+          <div class="styles" role="group" aria-labelledby="styleLabel" id="styleGrid"></div>
+        </div>
+        <div class="group">
+          <span class="flabel" id="accentLabel">Palette</span>
+          <div class="swatches" role="group" aria-labelledby="accentLabel" id="swatches"></div>
+          <div class="accent-name" id="accentName"></div>
+        </div>
+      </div>
+
+      <div class="tab-page" id="tab-layout" hidden>
+        <div class="group">
+          <div class="row2">
+            <div>
+              <label class="flabel" for="yearInput">Year (1900–2100)</label>
+              <input type="number" id="yearInput" min="1900" max="2100" step="1" value="2027" />
+            </div>
+            <div>
+              <label class="flabel" for="monthSelect">Page (month)</label>
+              <select id="monthSelect"></select>
+            </div>
           </div>
-          <div>
-            <label class="flabel" for="monthSelect">Page (month)</label>
-            <select id="monthSelect"></select>
+        </div>
+        <div class="group">
+          <span class="flabel" id="viewLabel">Output</span>
+          <div class="seg" role="group" aria-labelledby="viewLabel">
+            <button type="button" id="viewSet" aria-pressed="true">Full Year Set · 12 pages</button>
+            <button type="button" id="viewSingle" aria-pressed="false">Single Month</button>
+          </div>
+          <div class="hint">The set is the main product: 12 designed pages, one per month, sharing one theme.</div>
+        </div>
+        <div class="group">
+          <span class="flabel" id="weekLabel">Week starts on</span>
+          <div class="seg" role="group" aria-labelledby="weekLabel">
+            <button type="button" id="weekSun" aria-pressed="true">Sunday</button>
+            <button type="button" id="weekMon" aria-pressed="false">Monday</button>
           </div>
         </div>
-      </div>
-
-      <div class="group">
-        <span class="flabel" id="viewLabel">Output</span>
-        <div class="seg" role="group" aria-labelledby="viewLabel">
-          <button type="button" id="viewSet" aria-pressed="true">Full Year Set · 12 pages</button>
-          <button type="button" id="viewSingle" aria-pressed="false">Single Month</button>
-        </div>
-        <div class="hint">The set is the main product: 12 designed pages, one per month, sharing one theme.</div>
-      </div>
-
-      <div class="group">
-        <span class="flabel" id="weekLabel">Week starts on</span>
-        <div class="seg" role="group" aria-labelledby="weekLabel">
-          <button type="button" id="weekSun" aria-pressed="true">Sunday</button>
-          <button type="button" id="weekMon" aria-pressed="false">Monday</button>
+        <div class="group">
+          <label class="flabel" for="sizeSelect">PNG page size</label>
+          <select id="sizeSelect"></select>
+          <div class="size-info" id="sizeInfo"></div>
         </div>
       </div>
 
-      <div class="group">
-        <span class="flabel" id="styleLabel">Design theme</span>
-        <div class="styles" role="group" aria-labelledby="styleLabel" id="styleGrid"></div>
-      </div>
-
-      <div class="group">
-        <span class="flabel" id="accentLabel">Palette</span>
-        <div class="swatches" role="group" aria-labelledby="accentLabel" id="swatches"></div>
-        <div class="accent-name" id="accentName"></div>
-      </div>
-
-      <div class="group">
-        <span class="flabel">Background photo (optional)</span>
-        <div class="up-row">
-          <label class="dl secondary">Upload a photo<input type="file" id="bgPhotoInput" accept="image/*" hidden /></label>
-          <button type="button" class="dl secondary" id="bgPhotoClear" hidden>Remove photo</button>
+      <div class="tab-page" id="tab-text" hidden>
+        <div class="group">
+          <label class="flabel" for="setTitleInput">Set title (optional)</label>
+          <input type="text" id="setTitleInput" maxlength="60" placeholder="e.g. High Places" />
+          <div style="margin-top:10px">
+            <label class="flabel" for="setSubtitleInput">Set subtitle (optional)</label>
+            <input type="text" id="setSubtitleInput" maxlength="80" placeholder="e.g. A year in the mountains" />
+          </div>
         </div>
-        <div class="hint" id="bgPhotoStatus">No photo background. You can also write “photo of mountains” in the prompt above — the app fetches a free photo for you.</div>
-      </div>
-
-      <div class="group">
-        <span class="flabel">Your own font (optional)</span>
-        <div class="up-row">
-          <label class="dl secondary">Upload font (.ttf / .otf)<input type="file" id="fontInput" accept=".ttf,.otf" hidden /></label>
-          <button type="button" class="dl secondary" id="fontClear" hidden>Remove font</button>
-        </div>
-        <div class="hint" id="fontStatus">An uploaded font is used for the calendar text on screen, in PNG renders and inside downloaded SVGs. EPS files substitute a standard font — EPS cannot embed custom fonts.</div>
-      </div>
-
-      <div class="group">
-        <label class="flabel" for="setTitleInput">Set title (optional)</label>
-        <input type="text" id="setTitleInput" maxlength="60" placeholder="e.g. High Places" />
-        <div style="margin-top:10px">
-          <label class="flabel" for="setSubtitleInput">Set subtitle (optional)</label>
-          <input type="text" id="setSubtitleInput" maxlength="80" placeholder="e.g. A year in the mountains" />
+        <div class="group">
+          <span class="flabel">Your own font (optional)</span>
+          <div class="up-row">
+            <label class="dl secondary">Upload font (.ttf / .otf)<input type="file" id="fontInput" accept=".ttf,.otf" hidden /></label>
+            <button type="button" class="dl secondary" id="fontClear" hidden>Remove font</button>
+          </div>
+          <div class="hint" id="fontStatus">An uploaded font is used for the calendar text on screen, in PNG renders and inside downloaded SVGs. EPS files substitute a standard font — EPS cannot embed custom fonts.</div>
         </div>
       </div>
 
-      <div class="group">
-        <label class="flabel" for="sizeSelect">PNG page size</label>
-        <select id="sizeSelect"></select>
-        <div class="size-info" id="sizeInfo"></div>
-      </div>
-
-      <div class="group">
-        <button type="button" class="dl primary wide" id="dlSet">⬇ Download Full Set (ZIP)</button>
-        <div class="hint" id="setStatus" role="status">ZIP contains 12 × SVG + 12 × EPS + 12 × PNG — one file per month page.</div>
-        <div class="hint" id="setNote" role="note"></div>
-      </div>
-
-      <div class="group">
-        <span class="flabel">Selected page downloads</span>
-        <div class="dl-row">
-          <button type="button" class="dl secondary" id="dlSvg">Page SVG</button>
-          <button type="button" class="dl secondary" id="dlEps">Page EPS</button>
+      <div class="tab-page" id="tab-background" hidden>
+        <div class="group">
+          <span class="flabel">Background photo (optional)</span>
+          <div class="up-row">
+            <label class="dl secondary">Upload a photo<input type="file" id="bgPhotoInput" accept="image/*" hidden /></label>
+            <button type="button" class="dl secondary" id="bgPhotoClear" hidden>Remove photo</button>
+          </div>
+          <div class="hint" id="bgPhotoStatus">No photo background. You can also write “photo of mountains” in the prompt above — the app fetches a free photo for you.</div>
         </div>
-        <div class="dl-row" style="margin-top:10px">
-          <button type="button" class="dl secondary" id="dlPng">Page PNG</button>
-          <button type="button" class="dl secondary" id="dlJpg">Page JPG</button>
+        <div class="group">
+          <span class="flabel">Background style</span>
+          <div class="seg" role="group" aria-label="Background style">
+            <button type="button" id="darkToggle" aria-pressed="false">Dark background</button>
+            <button type="button" id="gradToggle" aria-pressed="false">Gradient</button>
+          </div>
+          <div class="hint">The same switches the prompt uses (“dark background”, “gradient background”) — handy for a quick manual flip.</div>
         </div>
-        <div class="hint" id="dlStatus" role="status"></div>
-        <div class="eps-note"><strong>About text in files:</strong> SVG pages keep live, editable text (change the words in Canva, Illustrator or Inkscape). Most stock agencies require text converted to outlines in EPS submissions — open the file in Illustrator or Inkscape and use <strong>Type → Create Outlines</strong> (Illustrator) or <strong>Path → Object to Path</strong> (Inkscape) before uploading the EPS.</div>
       </div>
-    </section>
+    </aside>
 
-    <!-- ============ PREVIEW + METADATA ============ -->
-    <div>
-      <section class="stage" aria-label="Calendar set preview">
+    <!-- ============ CENTRE STAGE ============ -->
+    <div class="centre-col">
+      <section class="stage" aria-label="Calendar editor stage">
         <div class="stage-head">
           <span class="t" id="stageTitle">2027 — Full Year Set</span>
           <span class="s" id="stageSub"></span>
         </div>
-        <div class="page-frame">
-          <div class="page-large" id="pageLarge"></div>
+        <div class="page-frame" id="pageFrame">
+          <div class="stage-wrap" id="stageWrap">
+            <div class="page-large" id="pageLarge"></div>
+            <svg id="overlay" viewBox="0 0 1240 1754" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
         </div>
+        <div class="thumb-label" id="thumbLabel">Pages — tap a month to edit its page</div>
         <div class="set-grid" id="setGrid" aria-label="All 12 month pages"></div>
+        <div class="ed-status">
+          <div class="hint" id="setStatus" role="status">ZIP contains 12 × SVG + 12 × EPS + 12 × PNG — one file per month page.</div>
+          <div class="hint" id="dlStatus" role="status"></div>
+          <div class="hint" id="setNote" role="note"></div>
+          <div class="eps-note"><strong>About text in files:</strong> SVG pages keep live, editable text (change the words in Canva, Illustrator or Inkscape). Most stock agencies require text converted to outlines in EPS submissions — open the file in Illustrator or Inkscape and use <strong>Type → Create Outlines</strong> (Illustrator) or <strong>Path → Object to Path</strong> (Inkscape) before uploading the EPS.</div>
+        </div>
         <pre id="selftest-output" aria-label="Self-test results"></pre>
       </section>
 
@@ -407,9 +564,22 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         </div>
       </section>
     </div>
+
+    <!-- ============ RIGHT PANEL ============ -->
+    <aside class="panel right-panel" aria-label="Properties and layers">
+      <h2>Properties</h2>
+      <div id="propsBody"><p class="hint">Select an object on the page — the title, date grid, header art — then drag it, resize it from the corner handle, or fine-tune it here.</p></div>
+      <h2 style="margin-top:20px">Layers</h2>
+      <div class="layers" id="layersList"></div>
+      <div class="group" style="margin-top:16px">
+        <button type="button" class="dl secondary wide" id="applyAllBtn">Apply this page's edits to all 12 pages</button>
+        <button type="button" class="dl secondary wide" id="resetPageBtn" style="margin-top:8px">Reset this page's edits</button>
+        <div class="hint">Moves, sizes, colours, opacity and hidden layers are kept per page. “Apply to all” copies this page's edits onto every month. The date numbers themselves are always calculated — they are never edited by hand.</div>
+      </div>
+    </aside>
   </div>
 
-  <footer class="note">Every page is generated as pure vector shapes and live text — no raster images inside the SVG or EPS files. Dates are calculated with the Gregorian calendar (leap years included). PNG/JPG files are renders of the same vector pages.</footer>
+  <footer class="note">Every page is generated as pure vector shapes and live text — no raster images inside the SVG or EPS files (unless you choose a photo background). Dates are calculated with the Gregorian calendar (leap years included). PNG/JPG files are renders of the same vector pages.</footer>
 </div>
 
 <script>
@@ -715,7 +885,9 @@ var state = {
   bodyScale: 1,           // prompt size words for body text ("small text")
   titleWeight: null,      // prompt weight word for titles ("bold title")
   titleLS: 0,             // extra letter-spacing for titles ("spaced out")
-  uploadedFont: null      // {name, dataUrl, format} when a font file is loaded
+  uploadedFont: null,     // {name, dataUrl, format} when a font file is loaded
+  projectName: "",        // toolbar project name — names the set ZIP when set
+  edits: {}               // Studio editor per-page object edits: edits[m0] = {order, objs}
 };
 function theme() { return THEMES[state.theme]; }
 function palette() { return state.customPalette || theme().palettes[state.accentIdx]; }
@@ -932,23 +1104,103 @@ function bandColors(T, S) {
   return [pc.paper, pc.paper];
 }
 
-function buildPagePrims(m0) {
+/* ================= Page objects (Studio editor model) =================
+   A page is a stack of named objects. Each object owns a list of the
+   same primitives the serializers have always used, so SVG / EPS /
+   PNG output is identical to before until the user actually edits
+   something. Per-page edits (state.edits) hold each object's offset,
+   scale, opacity, visibility, lock, paint order and text overrides.
+   The date grid object only ever MOVES as a block — the numbers
+   inside it are computed by buildGrid() and never edited by hand. */
+var OBJECT_DEFS = [
+  { id: "background", name: "Background", colorMode: "base" },
+  { id: "header", name: "Header art", colorMode: null },
+  { id: "title", name: "Title", colorMode: "text" },
+  { id: "subtitle", name: "Subtitle", colorMode: "text" },
+  { id: "decoration", name: "Decoration", colorMode: "all" },
+  { id: "weekdays", name: "Weekday row", colorMode: "textline" },
+  { id: "grid", name: "Date grid", colorMode: "textline" }
+];
+function objectDef(id) {
+  for (var i = 0; i < OBJECT_DEFS.length; i++) if (OBJECT_DEFS[i].id === id) return OBJECT_DEFS[i];
+  return null;
+}
+function pageEdits(m0) {
+  if (!state.edits[m0]) state.edits[m0] = { order: null, objs: {} };
+  return state.edits[m0];
+}
+function objEdit(m0, id) {
+  var pe = pageEdits(m0);
+  if (!pe.objs[id]) pe.objs[id] = { dx: 0, dy: 0, scale: 1, hidden: false, locked: false, opacity: 1, font: null, fontScale: 1, color: null };
+  return pe.objs[id];
+}
+function objOrder(m0) {
+  var pe = pageEdits(m0);
+  if (!pe.order) pe.order = OBJECT_DEFS.map(function (d) { return d.id; });
+  return pe.order;
+}
+function primBBox(p) {
+  var i, x0, y0, x1, y1;
+  switch (p.t) {
+    case "rect": case "image": return { x: p.x, y: p.y, w: p.w, h: p.h };
+    case "circle": return { x: p.cx - p.r, y: p.cy - p.r, w: p.r * 2, h: p.r * 2 };
+    case "ellipse": return { x: p.cx - p.rx, y: p.cy - p.ry, w: p.rx * 2, h: p.ry * 2 };
+    case "semi": return { x: p.cx - p.r, y: p.cy - p.r, w: p.r * 2, h: p.r };
+    case "line":
+      x0 = Math.min(p.x1, p.x2); x1 = Math.max(p.x1, p.x2);
+      y0 = Math.min(p.y1, p.y2); y1 = Math.max(p.y1, p.y2);
+      return { x: x0 - 2, y: y0 - 2, w: (x1 - x0) + 4, h: (y1 - y0) + 4 };
+    case "polygon":
+      x0 = Infinity; y0 = Infinity; x1 = -Infinity; y1 = -Infinity;
+      for (i = 0; i < p.pts.length; i++) {
+        x0 = Math.min(x0, p.pts[i][0]); x1 = Math.max(x1, p.pts[i][0]);
+        y0 = Math.min(y0, p.pts[i][1]); y1 = Math.max(y1, p.pts[i][1]);
+      }
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    case "text": {
+      var w = p.str.length * p.size * 0.56 + (p.ls ? p.ls * Math.max(0, p.str.length - 1) : 0);
+      var x = p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x;
+      return { x: x, y: p.y - p.size * 0.84, w: w, h: p.size * 1.1 };
+    }
+  }
+  return { x: 0, y: 0, w: 0, h: 0 };
+}
+function unionBBox(prims) {
+  var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, any = false;
+  prims.forEach(function (p) {
+    var b = primBBox(p);
+    if (b.w <= 0 && b.h <= 0) return;
+    any = true;
+    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
+    x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
+  });
+  if (!any) return { x: 0, y: 0, w: PW, h: PH };
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+function xformBBox(b, e) {
+  var cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  var w = b.w * e.scale, h = b.h * e.scale;
+  return { x: cx - w / 2 + e.dx, y: cy - h / 2 + e.dy, w: w, h: h };
+}
+
+function buildPageObjects(m0) {
   var T = theme(), P = palette(), S = deriveScene(T.seasons[seasonOf(m0)]);
   var C = pageColors();
   var rand = mulberry(pageSeed(m0));
+  var buckets = { background: [], header: [], title: [], subtitle: [], decoration: [], weekdays: [], grid: [] };
   var basePrim = state.bgGradient
     ? { t: "rect", x: 0, y: 0, w: PW, h: PH, grad: [[0, shade(C.paper, state.darkMode ? 9 : 5)], [1, shade(C.paper, state.darkMode ? -13 : -8)]] }
     : { t: "rect", x: 0, y: 0, w: PW, h: PH, fill: C.paper };
-  var prims = [basePrim];
+  buckets.background.push(basePrim);
   if (state.photoBg) {
     /* The user's photo IS the page background. A light wash of the page
        colour keeps the top band readable and a stronger wash under the
        grid keeps every date legible. The drawn scene is skipped. */
-    prims.push({ t: "image", x: 0, y: 0, w: PW, h: PH, href: state.photoBg.src });
-    prims.push({ t: "rect", x: 0, y: 0, w: PW, h: BAND_H, fill: C.paper, alpha: 0.30 });
-    prims.push({ t: "rect", x: 0, y: BAND_H - 40, w: PW, h: PH - BAND_H + 40, fill: C.paper, alpha: 0.88 });
+    buckets.background.push({ t: "image", x: 0, y: 0, w: PW, h: PH, href: state.photoBg.src });
+    buckets.background.push({ t: "rect", x: 0, y: 0, w: PW, h: BAND_H, fill: C.paper, alpha: 0.30 });
+    buckets.background.push({ t: "rect", x: 0, y: BAND_H - 40, w: PW, h: PH - BAND_H + 40, fill: C.paper, alpha: 0.88 });
   } else {
-    prims = prims.concat(SCENES[state.theme](m0, S, P, rand, { line: C.line }));
+    buckets.header = SCENES[state.theme](m0, S, P, rand, { line: C.line });
   }
 
   var bc = bandColors(T, S);
@@ -965,14 +1217,14 @@ function buildPagePrims(m0) {
 
   // Header text block
   if (state.setTitle) {
-    prims.push({ t: "text", x: MX, y: 84, str: state.setTitle.toUpperCase(), size: Math.round(27 * state.titleScale), font: titleFont, weight: titleWeight, ls: titleLS, fill: topCol, anchor: "start" });
+    buckets.title.push({ t: "text", x: MX, y: 84, str: state.setTitle.toUpperCase(), size: Math.round(27 * state.titleScale), font: titleFont, weight: titleWeight, ls: titleLS, fill: topCol, anchor: "start" });
   }
-  prims.push({ t: "text", x: PW - MX, y: 84, str: (SEASON_LABEL[seasonOf(m0)] + " · " + state.year).toUpperCase(), size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 600, fill: blend(topCol, bc[0], 0.30), anchor: "end" });
+  buckets.subtitle.push({ t: "text", x: PW - MX, y: 84, str: (SEASON_LABEL[seasonOf(m0)] + " · " + state.year).toUpperCase(), size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 600, fill: blend(topCol, bc[0], 0.30), anchor: "end" });
   if (state.setSubtitle) {
-    prims.push({ t: "text", x: MX, y: 126, str: state.setSubtitle, size: Math.round(29 * state.titleScale), font: titleFont, weight: 400, italic: (titleFont === "serif" || titleFont === "elegant" || titleFont === "classic" || titleFont === "script"), fill: blend(topCol, bc[0], 0.18), anchor: "start" });
+    buckets.subtitle.push({ t: "text", x: MX, y: 126, str: state.setSubtitle, size: Math.round(29 * state.titleScale), font: titleFont, weight: 400, italic: (titleFont === "serif" || titleFont === "elegant" || titleFont === "classic" || titleFont === "script"), fill: blend(topCol, bc[0], 0.18), anchor: "start" });
   }
-  prims.push({ t: "rect", x: MX, y: 446, w: 118, h: 9, fill: P.accent });
-  prims.push({ t: "text", x: MX, y: 550, str: MONTHS[m0], size: Math.round(106 * state.titleScale), font: titleFont, weight: titleWeight, ls: titleLS, fill: botCol, anchor: "start" });
+  buckets.decoration.push({ t: "rect", x: MX, y: 446, w: 118, h: 9, fill: P.accent });
+  buckets.title.push({ t: "text", x: MX, y: 550, str: MONTHS[m0], size: Math.round(106 * state.titleScale), font: titleFont, weight: titleWeight, ls: titleLS, fill: botCol, anchor: "start" });
 
   // Month grid
   var cellW = (PW - MX * 2) / 7;
@@ -984,13 +1236,13 @@ function buildPagePrims(m0) {
   for (i = 0; i < 7; i++) {
     dow = (state.weekStart + i) % 7;
     var weekend = (dow === 0 || dow === 6);
-    prims.push({ t: "text", x: MX + cellW * (i + 0.5), y: GRID_TOP + 38, str: DOW_SHORT[dow], size: Math.round(29 * state.bodyScale), font: bodyFont, weight: 700, fill: weekend ? P.accent : C.muted, anchor: "middle" });
+    buckets.weekdays.push({ t: "text", x: MX + cellW * ((i % 7) + 0.5), y: GRID_TOP + 38, str: DOW_SHORT[dow], size: Math.round(29 * state.bodyScale), font: bodyFont, weight: 700, fill: weekend ? P.accent : C.muted, anchor: "middle" });
   }
-  prims.push({ t: "line", x1: MX, y1: GRID_TOP + DOW_H, x2: PW - MX, y2: GRID_TOP + DOW_H, stroke: P.accent, sw: 3 });
+  buckets.weekdays.push({ t: "line", x1: MX, y1: GRID_TOP + DOW_H, x2: PW - MX, y2: GRID_TOP + DOW_H, stroke: P.accent, sw: 3 });
   if (state.theme !== "minimal") {
     for (i = 1; i < rows; i++) {
       var ly = GRID_TOP + DOW_H + cellH * i;
-      prims.push({ t: "line", x1: MX, y1: Math.round(ly), x2: PW - MX, y2: Math.round(ly), stroke: C.line, sw: 1 });
+      buckets.grid.push({ t: "line", x1: MX, y1: Math.round(ly), x2: PW - MX, y2: Math.round(ly), stroke: C.line, sw: 1 });
     }
   }
   var daySize = Math.round(cellH * 0.37 * state.bodyScale);
@@ -999,7 +1251,7 @@ function buildPagePrims(m0) {
     if (d === null) continue;
     var dowOfDay = new Date(state.year, m0, d).getDay();
     var we = (dowOfDay === 0 || dowOfDay === 6);
-    prims.push({
+    buckets.grid.push({
       t: "text",
       x: MX + cellW * ((i % 7) + 0.5),
       y: GRID_TOP + DOW_H + cellH * Math.floor(i / 7) + cellH * 0.64,
@@ -1009,11 +1261,54 @@ function buildPagePrims(m0) {
   }
 
   // Footer
-  prims.push({ t: "circle", cx: PW / 2 - 26, cy: 1658, r: 4.5, fill: P.accent2 });
-  prims.push({ t: "circle", cx: PW / 2, cy: 1658, r: 4.5, fill: P.accent });
-  prims.push({ t: "circle", cx: PW / 2 + 26, cy: 1658, r: 4.5, fill: P.accent2 });
-  prims.push({ t: "text", x: PW / 2, y: FOOT_Y, str: (state.setTitle || T.name) + "  ·  " + MONTHS[m0] + " " + state.year, size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 400, fill: C.muted, anchor: "middle" });
-  return prims;
+  buckets.decoration.push({ t: "circle", cx: PW / 2 - 26, cy: 1658, r: 4.5, fill: P.accent2 });
+  buckets.decoration.push({ t: "circle", cx: PW / 2, cy: 1658, r: 4.5, fill: P.accent });
+  buckets.decoration.push({ t: "circle", cx: PW / 2 + 26, cy: 1658, r: 4.5, fill: P.accent2 });
+  buckets.decoration.push({ t: "text", x: PW / 2, y: FOOT_Y, str: (state.setTitle || T.name) + "  ·  " + MONTHS[m0] + " " + state.year, size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 400, fill: C.muted, anchor: "middle" });
+
+  // Assemble in this page's paint order, applying the editor overrides
+  // (font / text size / colour) into the primitives themselves. The
+  // move / scale / opacity transforms are applied by the serializers
+  // as group transforms, so the primitives stay in design coordinates.
+  var out = [];
+  objOrder(m0).forEach(function (id) {
+    var prims = buckets[id] || [];
+    if (!prims.length && id !== "background") return;
+    var e = objEdit(m0, id);
+    var def = objectDef(id);
+    if (e.font || e.fontScale !== 1) {
+      prims.forEach(function (p) {
+        if (p.t !== "text") return;
+        if (e.font) p.font = e.font;
+        if (e.fontScale !== 1) p.size = Math.max(6, Math.round(p.size * e.fontScale));
+      });
+    }
+    if (e.color && def && def.colorMode) {
+      if (def.colorMode === "base") {
+        var bp = prims[0];
+        if (bp && bp.t === "rect" && bp.fill && !state.photoBg) bp.fill = e.color;
+      } else {
+        prims.forEach(function (p) {
+          if (def.colorMode === "text" && p.t === "text") p.fill = e.color;
+          else if (def.colorMode === "all") { if (p.fill) p.fill = e.color; if (p.stroke) p.stroke = e.color; }
+          else if (def.colorMode === "textline") { if (p.t === "text") p.fill = e.color; else if (p.t === "line") p.stroke = e.color; }
+        });
+      }
+    }
+    out.push({ id: id, name: def ? def.name : id, prims: prims, bbox: unionBBox(prims), edit: e });
+  });
+  return out;
+}
+
+/* Flat primitive list (visible objects only, overrides applied,
+   transforms NOT applied) — kept for compatibility. */
+function buildPagePrims(m0) {
+  var out = [];
+  buildPageObjects(m0).forEach(function (o) {
+    if (o.edit.hidden) return;
+    o.prims.forEach(function (p) { out.push(p); });
+  });
+  return out;
 }
 
 /* ================= SVG serializer ================= */
@@ -1050,21 +1345,37 @@ function primToSVG(p, gradId) {
   }
   return "";
 }
-function buildPageSVG(m0) {
-  var prims = buildPagePrims(m0);
-  var uid = "p" + m0 + "-";
-  var defs = "", body = "", gi = 0, i, p;
-  for (i = 0; i < prims.length; i++) {
-    p = prims[i];
-    if (p.grad) {
-      var id = uid + "g" + gi++;
-      var stops = p.grad.map(function (st) { return '<stop offset="' + st[0] + '" stop-color="' + st[1] + '"/>'; }).join("");
-      defs += '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' + stops + "</linearGradient>";
-      body += primToSVG(p, id);
-    } else {
-      body += primToSVG(p, null);
-    }
+function svgObjWrap(o, e, inner) {
+  var moved = e.dx || e.dy || e.scale !== 1;
+  var faded = e.opacity < 1;
+  if (!moved && !faded) return inner;
+  var b = o.bbox, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  var s = "<g";
+  if (moved) {
+    s += ' transform="translate(' + epsNum(cx + e.dx) + " " + epsNum(cy + e.dy) + ") scale(" + e.scale + ") translate(" + epsNum(-cx) + " " + epsNum(-cy) + ')"';
   }
+  if (faded) s += ' opacity="' + e.opacity + '"';
+  return s + ">" + inner + "</g>";
+}
+function buildPageSVG(m0) {
+  var objs = buildPageObjects(m0);
+  var uid = "p" + m0 + "-";
+  var defs = "", body = "", gi = 0;
+  objs.forEach(function (o) {
+    if (o.edit.hidden) return;
+    var inner = "";
+    o.prims.forEach(function (p) {
+      if (p.grad) {
+        var id = uid + "g" + gi++;
+        var stops = p.grad.map(function (st) { return '<stop offset="' + st[0] + '" stop-color="' + st[1] + '"/>'; }).join("");
+        defs += '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' + stops + "</linearGradient>";
+        inner += primToSVG(p, id);
+      } else {
+        inner += primToSVG(p, null);
+      }
+    });
+    body += svgObjWrap(o, o.edit, inner);
+  });
   if (state.uploadedFont) {
     /* Embed the user's font so downloaded SVGs and PNG renders keep it. */
     defs += "<style>@font-face{font-family:'UserFont';src:url(" + state.uploadedFont.dataUrl + ") format('" + state.uploadedFont.format + "');}</style>";
@@ -1148,8 +1459,16 @@ function primToEPS(p) {
   }
   return out.join("\n");
 }
+function epsBlendPrim(p, target, t) {
+  var q = {}, k;
+  for (k in p) q[k] = p[k];
+  if (q.fill) q.fill = blend(q.fill, target, t);
+  if (q.stroke) q.stroke = blend(q.stroke, target, t);
+  if (q.grad) q.grad = q.grad.map(function (st) { return [st[0], blend(st[1], target, t)]; });
+  return q;
+}
 function buildPageEPS(m0) {
-  var prims = buildPagePrims(m0);
+  var objs = buildPageObjects(m0);
   var lines = [
     "%!PS-Adobe-3.0 EPSF-3.0",
     "%%BoundingBox: 0 0 " + PW + " " + PH,
@@ -1158,7 +1477,27 @@ function buildPageEPS(m0) {
     "%%Pages: 1",
     "%%EndComments"
   ];
-  for (var i = 0; i < prims.length; i++) lines.push(primToEPS(prims[i]));
+  var paper = pageColors().paper;
+  objs.forEach(function (o) {
+    var e = o.edit;
+    if (e.hidden) return;
+    var prims = o.prims;
+    if (e.opacity < 1) {
+      /* PostScript has no group alpha: approximate object opacity by
+         blending the object's colours toward the page paper colour.
+         SVG/PNG output uses true opacity. */
+      var t = 1 - e.opacity;
+      prims = prims.map(function (p) { return epsBlendPrim(p, paper, t); });
+    }
+    var moved = e.dx || e.dy || e.scale !== 1;
+    if (moved) {
+      var b = o.bbox, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      lines.push("gsave");
+      lines.push(epsNum(cx + e.dx - e.scale * cx) + " " + epsNum((PH - cy) * (1 - e.scale) - e.dy) + " translate " + epsNum(e.scale) + " " + epsNum(e.scale) + " scale");
+    }
+    prims.forEach(function (p) { lines.push(primToEPS(p)); });
+    if (moved) lines.push("grestore");
+  });
   lines.push("showpage");
   lines.push("%%EOF");
   return lines.join("\n") + "\n";
@@ -1334,6 +1673,7 @@ function render() {
   if (fClear) fClear.hidden = !state.uploadedFont;
   sizeInfo.textContent = "PNG/JPG renders are made from the vector page at " + sz.w + " × " + sz.h + " px.";
   updateMetadata();
+  renderEditor();
 }
 
 /* ================= Metadata ================= */
@@ -1407,8 +1747,8 @@ $("dlSet").addEventListener("click", function () {
   if (window.JSZip) {
     setStatus.textContent = "Building the full set — 36 files (12 SVG + 12 EPS + 12 PNG)…";
     buildSetZip().then(function (blob) {
-      downloadBlob(blob, "calendar-set-" + state.year + ".zip");
-      setStatus.textContent = "Set saved — calendar-set-" + state.year + ".zip with 12 SVG + 12 EPS + 12 PNG pages.";
+      downloadBlob(blob, zipFileName());
+      setStatus.textContent = "Set saved — " + zipFileName() + " with 12 SVG + 12 EPS + 12 PNG pages.";
     }).catch(function () {
       setStatus.textContent = "ZIP build failed; falling back to separate downloads.";
       downloadSetSeparately();
@@ -2120,6 +2460,450 @@ $("fontClear").addEventListener("click", function () {
 });
 
 /* ================= Test hooks ================= */
+/* ================= Studio editor (Phase A) =================
+   Selection, drag / resize, layers, properties and undo / redo on
+   top of the page-object model. All edits live in state.edits and are
+   honoured by every export, because the serializers read the same
+   buildPageObjects() used here. */
+var selObj = null;
+var undoStack = [], redoStack = [];
+var overlayEl = $("overlay");
+
+function zipFileName() {
+  var n = (state.projectName || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return (n ? n : "calendar-set-" + state.year) + ".zip";
+}
+function editsSnapshot() { return JSON.stringify(state.edits); }
+function pushUndo() {
+  undoStack.push(editsSnapshot());
+  if (undoStack.length > 60) undoStack.shift();
+  redoStack.length = 0;
+  refreshUndoBtns();
+}
+function doUndo() {
+  if (!undoStack.length) return;
+  redoStack.push(editsSnapshot());
+  state.edits = JSON.parse(undoStack.pop());
+  render(); refreshUndoBtns();
+}
+function doRedo() {
+  if (!redoStack.length) return;
+  undoStack.push(editsSnapshot());
+  state.edits = JSON.parse(redoStack.pop());
+  render(); refreshUndoBtns();
+}
+function refreshUndoBtns() {
+  var u = $("undoBtn"), r = $("redoBtn");
+  if (u) u.disabled = !undoStack.length;
+  if (r) r.disabled = !redoStack.length;
+}
+function selData() {
+  if (!selObj) return null;
+  var found = null;
+  buildPageObjects(state.month).forEach(function (o) { if (o.id === selObj) found = o; });
+  return found ? { o: found, e: found.edit } : null;
+}
+function selectObject(id) {
+  selObj = id;
+  renderOverlay(); renderLayers(); renderProps();
+}
+
+/* ---------- Stage overlay (selection + hit areas) ---------- */
+function xformPrimBBox(pb, o) {
+  var e = o.edit, b = o.bbox;
+  var cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  return {
+    x: cx + (pb.x - cx) * e.scale + e.dx,
+    y: cy + (pb.y - cy) * e.scale + e.dy,
+    w: pb.w * e.scale, h: pb.h * e.scale
+  };
+}
+function renderOverlay() {
+  if (!overlayEl) return;
+  var objs = buildPageObjects(state.month);
+  var s = '<rect class="ov-bg" x="0" y="0" width="' + PW + '" height="' + PH + '"/>';
+  objs.forEach(function (o) {
+    if (o.edit.hidden) return;
+    if (o.id === "background" || o.id === "grid" || o.id === "weekdays") {
+      /* Contiguous blocks: one hit rect over the object's box. */
+      var b = xformBBox(o.bbox, o.edit);
+      s += '<rect class="ov-hit" data-obj="' + o.id + '" x="' + epsNum(b.x) + '" y="' + epsNum(b.y) + '" width="' + epsNum(b.w) + '" height="' + epsNum(b.h) + '"/>';
+    } else {
+      /* Spread-out objects (title, decoration, header art): one hit
+         rect per primitive, so a part never swallows clicks meant
+         for objects painted underneath its bounding box. */
+      o.prims.forEach(function (p) {
+        var pb = primBBox(p);
+        if (pb.w <= 0 && pb.h <= 0) return;
+        var hb = xformPrimBBox(pb, o);
+        var padX = Math.max(0, (22 - hb.w) / 2), padY = Math.max(0, (22 - hb.h) / 2);
+        s += '<rect class="ov-hit" data-obj="' + o.id + '" x="' + epsNum(hb.x - padX) + '" y="' + epsNum(hb.y - padY) + '" width="' + epsNum(hb.w + padX * 2) + '" height="' + epsNum(hb.h + padY * 2) + '"/>';
+      });
+    }
+  });
+  if (selObj) {
+    var sel = null;
+    objs.forEach(function (o) { if (o.id === selObj) sel = o; });
+    if (sel && !sel.edit.hidden) {
+      var b2 = xformBBox(sel.bbox, sel.edit);
+      s += '<rect class="ov-sel" x="' + epsNum(b2.x - 5) + '" y="' + epsNum(b2.y - 5) + '" width="' + epsNum(b2.w + 10) + '" height="' + epsNum(b2.h + 10) + '"/>';
+      if (!sel.edit.locked) {
+        s += '<rect class="ov-handle" data-obj="' + selObj + '" data-handle="1" x="' + epsNum(b2.x + b2.w - 15) + '" y="' + epsNum(b2.y + b2.h - 15) + '" width="30" height="30"/>';
+      }
+    }
+  }
+  overlayEl.innerHTML = s;
+}
+function renderStageFast() {
+  pageLarge.innerHTML = buildPageSVG(state.month);
+  renderOverlay();
+  var d = selData();
+  if (d) {
+    var tb = xformBBox(d.o.bbox, d.e);
+    var px = $("propX"), py = $("propY"), ps = $("propScale"), psr = $("propScaleR"), sz = $("propSizeVal");
+    if (px && document.activeElement !== px) px.value = Math.round(tb.x);
+    if (py && document.activeElement !== py) py.value = Math.round(tb.y);
+    if (ps && document.activeElement !== ps) ps.value = Math.round(d.e.scale * 100);
+    if (psr && document.activeElement !== psr) psr.value = Math.round(d.e.scale * 100);
+    if (sz) sz.textContent = Math.round(tb.w) + " × " + Math.round(tb.h);
+  }
+}
+
+/* ---------- Drag & resize ---------- */
+var drag = null;
+function overlayPoint(ev) {
+  var r = overlayEl.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) / r.width * PW, y: (ev.clientY - r.top) / r.height * PH };
+}
+if (overlayEl) {
+  overlayEl.addEventListener("pointerdown", function (ev) {
+    var t = ev.target;
+    if (!t || !t.getAttribute) return;
+    var id = t.getAttribute("data-obj");
+    if (!id) return;
+    selectObject(id);
+    var d = selData();
+    if (!d || d.e.locked) return;
+    var pt = overlayPoint(ev);
+    var tb = xformBBox(d.o.bbox, d.e);
+    drag = {
+      id: id,
+      mode: t.getAttribute("data-handle") === "1" ? "resize" : "move",
+      sx: pt.x, sy: pt.y, dx: d.e.dx, dy: d.e.dy, scale: d.e.scale,
+      cx: tb.x + tb.w / 2, cy: tb.y + tb.h / 2, moved: false
+    };
+    try { overlayEl.setPointerCapture(ev.pointerId); } catch (err) { /* older browser */ }
+    ev.preventDefault();
+  });
+  overlayEl.addEventListener("pointermove", function (ev) {
+    if (!drag) return;
+    var pt = overlayPoint(ev);
+    if (!drag.moved) {
+      if (Math.abs(pt.x - drag.sx) + Math.abs(pt.y - drag.sy) < 3) return;
+      drag.moved = true;
+      pushUndo();
+    }
+    var e = objEdit(state.month, drag.id);
+    if (drag.mode === "move") {
+      e.dx = epsNum(drag.dx + (pt.x - drag.sx));
+      e.dy = epsNum(drag.dy + (pt.y - drag.sy));
+    } else {
+      var d0 = Math.hypot(drag.sx - drag.cx, drag.sy - drag.cy);
+      var d1 = Math.hypot(pt.x - drag.cx, pt.y - drag.cy);
+      if (d0 > 6) e.scale = Math.max(0.25, Math.min(3.5, epsNum(drag.scale * d1 / d0)));
+    }
+    renderStageFast();
+  });
+  var endDrag = function () { if (drag && drag.moved) render(); drag = null; };
+  overlayEl.addEventListener("pointerup", endDrag);
+  overlayEl.addEventListener("pointercancel", endDrag);
+}
+$("pageFrame").addEventListener("pointerdown", function (ev) {
+  if (ev.target === this) selectObject(null);
+});
+
+/* ---------- Layers ---------- */
+function moveLayer(id, dir) {
+  var ord = objOrder(state.month);
+  var i = ord.indexOf(id), j = i + dir;
+  if (i < 0 || j < 0 || j >= ord.length) return;
+  pushUndo();
+  var tmp = ord[i]; ord[i] = ord[j]; ord[j] = tmp;
+  render();
+}
+function renderLayers() {
+  var box = $("layersList");
+  if (!box) return;
+  var objs = buildPageObjects(state.month);
+  box.innerHTML = "";
+  for (var i = objs.length - 1; i >= 0; i--) {
+    (function (o) {
+      var e = o.edit;
+      var row = document.createElement("div");
+      row.className = "layer-row" + (o.id === selObj ? " sel" : "") + (e.hidden ? " is-hidden" : "");
+      var eye = document.createElement("button");
+      eye.type = "button"; eye.className = "lyr-eye";
+      eye.textContent = e.hidden ? "🙈" : "👁";
+      eye.title = e.hidden ? "Show layer" : "Hide layer";
+      eye.setAttribute("aria-label", (e.hidden ? "Show " : "Hide ") + o.name);
+      eye.addEventListener("click", function () {
+        pushUndo();
+        objEdit(state.month, o.id).hidden = !objEdit(state.month, o.id).hidden;
+        render();
+      });
+      var name = document.createElement("button");
+      name.type = "button"; name.className = "lyr-name";
+      name.textContent = o.name + (e.locked ? " 🔒" : "");
+      name.addEventListener("click", function () { selectObject(o.id); });
+      var btns = document.createElement("span");
+      btns.className = "lyr-btns";
+      var up = document.createElement("button");
+      up.type = "button"; up.className = "lyr-mv"; up.textContent = "↑"; up.title = "Bring forward";
+      up.setAttribute("aria-label", "Bring " + o.name + " forward");
+      up.addEventListener("click", function () { moveLayer(o.id, 1); });
+      var dn = document.createElement("button");
+      dn.type = "button"; dn.className = "lyr-mv"; dn.textContent = "↓"; dn.title = "Send backward";
+      dn.setAttribute("aria-label", "Send " + o.name + " backward");
+      dn.addEventListener("click", function () { moveLayer(o.id, -1); });
+      var lock = document.createElement("button");
+      lock.type = "button"; lock.className = "lyr-lock";
+      lock.textContent = e.locked ? "🔒" : "🔓";
+      lock.title = e.locked ? "Unlock layer" : "Lock layer";
+      lock.setAttribute("aria-label", (e.locked ? "Unlock " : "Lock ") + o.name);
+      lock.addEventListener("click", function () {
+        objEdit(state.month, o.id).locked = !objEdit(state.month, o.id).locked;
+        render();
+      });
+      btns.appendChild(up); btns.appendChild(dn); btns.appendChild(lock);
+      row.appendChild(eye); row.appendChild(name); row.appendChild(btns);
+      box.appendChild(row);
+    })(objs[i]);
+  }
+}
+
+/* ---------- Properties ---------- */
+var FONT_LABELS = { serif: "Serif", sans: "Sans", elegant: "Elegant serif", classic: "Classic", display: "Bold display", script: "Handwritten script", slab: "Slab serif", mono: "Mono", condensed: "Condensed", uploaded: "Your uploaded font" };
+function fontOptions(current) {
+  var s = '<option value=""' + (!current ? " selected" : "") + ">Design default</option>";
+  Object.keys(FONTS).forEach(function (k) {
+    if (k === "uploaded" && !state.uploadedFont) return;
+    s += '<option value="' + k + '"' + (current === k ? " selected" : "") + ">" + (FONT_LABELS[k] || k) + "</option>";
+  });
+  return s;
+}
+function effectiveColor(o) {
+  for (var i = 0; i < o.prims.length; i++) {
+    var p = o.prims[i];
+    if (p.fill) return p.fill;
+  }
+  return "#000000";
+}
+function renderProps() {
+  var body = $("propsBody");
+  if (!body) return;
+  var d = selData();
+  if (!d) {
+    body.innerHTML = '<p class="hint">Select an object on the page — the title, date grid, header art — then drag it, resize it from the corner handle, or fine-tune it here.</p>';
+    return;
+  }
+  var o = d.o, e = d.e, tb = xformBBox(o.bbox, e);
+  var def = objectDef(o.id);
+  var hasText = o.prims.some(function (p) { return p.t === "text"; });
+  var canColor = !!(def && def.colorMode) &&
+    !(o.id === "background" && (state.photoBg || (o.prims[0] && o.prims[0].grad)));
+  var html = '<div class="prop-name">' + o.name +
+    (e.locked ? ' <span class="tag">locked</span>' : "") +
+    (e.hidden ? ' <span class="tag">hidden</span>' : "") + "</div>";
+  html += '<div class="prop-row"><label for="propX">X</label><input type="number" id="propX" step="1" value="' + Math.round(tb.x) + '">' +
+          '<label for="propY" style="flex-basis:20px">Y</label><input type="number" id="propY" step="1" value="' + Math.round(tb.y) + '"></div>';
+  html += '<div class="prop-row"><label>Size</label><span class="prop-val" id="propSizeVal">' + Math.round(tb.w) + " × " + Math.round(tb.h) + "</span></div>";
+  html += '<div class="prop-row"><label for="propScale">Scale</label><input type="range" id="propScaleR" min="25" max="350" step="1" value="' + Math.round(e.scale * 100) + '"><input type="number" id="propScale" min="25" max="350" step="1" value="' + Math.round(e.scale * 100) + '"><span class="unit">%</span></div>';
+  html += '<div class="prop-row"><label for="propOpacity">Opacity</label><input type="range" id="propOpacity" min="10" max="100" step="1" value="' + Math.round(e.opacity * 100) + '"><span class="prop-val" id="propOpacityVal">' + Math.round(e.opacity * 100) + "%</span></div>";
+  if (hasText) {
+    html += '<div class="prop-row"><label for="propFont">Font</label><select id="propFont">' + fontOptions(e.font) + "</select></div>";
+    html += '<div class="prop-row"><label for="propFontScale">Text size</label><input type="range" id="propFontScale" min="50" max="200" step="1" value="' + Math.round(e.fontScale * 100) + '"><span class="prop-val" id="propFontScaleVal">' + Math.round(e.fontScale * 100) + "%</span></div>";
+  }
+  if (canColor) {
+    html += '<div class="prop-row"><label for="propColor">Colour</label><input type="color" id="propColor" value="' + (e.color || effectiveColor(o)) + '"><span class="prop-val">' + (e.color ? e.color.toUpperCase() : "design colour") + "</span>" +
+      (e.color ? '<button type="button" class="mini-btn" id="propColorReset">Reset</button>' : "") + "</div>";
+  } else if (o.id === "header") {
+    html += '<p class="hint">The header art is a multi-colour scene — recolour the whole design from Templates / Palette, or describe colours in a prompt.</p>';
+  } else if (o.id === "background" && state.photoBg) {
+    html += '<p class="hint">A photo fills the background right now — remove the photo (Background tab) to recolour the paper.</p>';
+  }
+  html += '<div class="prop-row checks"><label><input type="checkbox" id="propHidden"' + (e.hidden ? " checked" : "") + "> Hidden</label>" +
+          '<label><input type="checkbox" id="propLocked"' + (e.locked ? " checked" : "") + "> Locked</label></div>";
+  body.innerHTML = html;
+
+  function bindPos(id, axis) {
+    var el = $(id);
+    if (!el) return;
+    el.addEventListener("focus", function () { pushUndo(); });
+    el.addEventListener("change", function () {
+      var dd = selData(); if (!dd) return;
+      var v = parseFloat(el.value);
+      if (isNaN(v)) { renderProps(); return; }
+      var t2 = xformBBox(dd.o.bbox, dd.e);
+      if (axis === "x") dd.e.dx = epsNum(dd.e.dx + (v - t2.x));
+      else dd.e.dy = epsNum(dd.e.dy + (v - t2.y));
+      render();
+    });
+  }
+  bindPos("propX", "x");
+  bindPos("propY", "y");
+
+  function bindRange(rangeId, numId, apply, after) {
+    var r = $(rangeId), n = numId ? $(numId) : null;
+    function wire(el, other) {
+      if (!el) return;
+      el.addEventListener("focus", function () { pushUndo(); });
+      el.addEventListener("input", function () {
+        var dd = selData(); if (!dd) return;
+        var v = parseFloat(el.value);
+        if (isNaN(v)) return;
+        apply(dd.e, v);
+        if (other) other.value = el.value;
+        renderStageFast();
+        if (after) after(v);
+      });
+      el.addEventListener("change", function () { render(); });
+    }
+    wire(r, n); wire(n, r);
+  }
+  bindRange("propScaleR", "propScale", function (ed, v) {
+    ed.scale = Math.max(0.25, Math.min(3.5, epsNum(v / 100)));
+  });
+  bindRange("propOpacity", null, function (ed, v) {
+    ed.opacity = Math.max(0.1, Math.min(1, epsNum(v / 100)));
+  }, function (v) {
+    var lab = $("propOpacityVal");
+    if (lab) lab.textContent = Math.round(v) + "%";
+  });
+  if (hasText) {
+    bindRange("propFontScale", null, function (ed, v) {
+      ed.fontScale = Math.max(0.5, Math.min(2, epsNum(v / 100)));
+    }, function (v) {
+      var lab = $("propFontScaleVal");
+      if (lab) lab.textContent = Math.round(v) + "%";
+    });
+    var fontSel = $("propFont");
+    if (fontSel) fontSel.addEventListener("change", function () {
+      pushUndo();
+      var dd = selData(); if (!dd) return;
+      dd.e.font = fontSel.value || null;
+      render();
+    });
+  }
+  if (canColor) {
+    var colorEl = $("propColor"), colorPushed = false;
+    if (colorEl) {
+      colorEl.addEventListener("input", function () {
+        if (!colorPushed) { pushUndo(); colorPushed = true; }
+        var dd = selData(); if (!dd) return;
+        dd.e.color = colorEl.value;
+        renderStageFast();
+      });
+      colorEl.addEventListener("change", function () { render(); });
+    }
+    var resetBtn = $("propColorReset");
+    if (resetBtn) resetBtn.addEventListener("click", function () {
+      pushUndo();
+      var dd = selData(); if (!dd) return;
+      dd.e.color = null;
+      render();
+    });
+  }
+  var hidEl = $("propHidden"), lockEl = $("propLocked");
+  if (hidEl) hidEl.addEventListener("change", function () {
+    pushUndo();
+    var dd = selData(); if (!dd) return;
+    dd.e.hidden = hidEl.checked;
+    render();
+  });
+  if (lockEl) lockEl.addEventListener("change", function () {
+    var dd = selData(); if (!dd) return;
+    dd.e.locked = lockEl.checked;
+    render();
+  });
+}
+
+/* ---------- Editor chrome wiring ---------- */
+function syncBgToggles() {
+  var dT = $("darkToggle"), gT = $("gradToggle");
+  if (dT) dT.setAttribute("aria-pressed", state.darkMode ? "true" : "false");
+  if (gT) gT.setAttribute("aria-pressed", state.bgGradient ? "true" : "false");
+}
+function renderEditor() {
+  renderOverlay();
+  renderLayers();
+  renderProps();
+  refreshUndoBtns();
+  syncBgToggles();
+  var tl = $("thumbLabel");
+  if (tl) tl.style.display = state.view === "set" ? "" : "none";
+}
+
+$("undoBtn").addEventListener("click", doUndo);
+$("redoBtn").addEventListener("click", doRedo);
+$("previewBtn").addEventListener("click", function () {
+  var on = $("editorRoot").classList.toggle("preview");
+  this.setAttribute("aria-pressed", on ? "true" : "false");
+});
+$("projectName").addEventListener("input", function () { state.projectName = this.value; });
+
+var exportMenu = $("exportMenu");
+$("exportBtn").addEventListener("click", function (ev) {
+  ev.stopPropagation();
+  exportMenu.hidden = !exportMenu.hidden;
+});
+document.addEventListener("click", function (ev) {
+  if (!exportMenu.hidden && !(ev.target.closest && ev.target.closest(".export-wrap"))) exportMenu.hidden = true;
+});
+exportMenu.addEventListener("click", function () { exportMenu.hidden = true; });
+
+var tabBtns = document.querySelectorAll(".tab-btn");
+tabBtns.forEach(function (b) {
+  b.addEventListener("click", function () {
+    tabBtns.forEach(function (x) { x.setAttribute("aria-selected", x === b ? "true" : "false"); });
+    ["templates", "layout", "text", "background"].forEach(function (t) {
+      $("tab-" + t).hidden = t !== b.getAttribute("data-tab");
+    });
+  });
+});
+
+$("darkToggle").addEventListener("click", function () { state.darkMode = !state.darkMode; render(); });
+$("gradToggle").addEventListener("click", function () { state.bgGradient = !state.bgGradient; render(); });
+
+$("applyAllBtn").addEventListener("click", function () {
+  pushUndo();
+  var src = JSON.parse(JSON.stringify(pageEdits(state.month)));
+  for (var m = 0; m < 12; m++) {
+    if (m !== state.month) state.edits[m] = JSON.parse(JSON.stringify(src));
+  }
+  render();
+});
+$("resetPageBtn").addEventListener("click", function () {
+  if (!state.edits[state.month]) return;
+  pushUndo();
+  delete state.edits[state.month];
+  render();
+});
+
+document.addEventListener("keydown", function (ev) {
+  var t = ev.target;
+  var typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+  if (ev.key === "Escape" && !typing) { selectObject(null); return; }
+  if (typing) return;
+  if ((ev.ctrlKey || ev.metaKey) && (ev.key === "z" || ev.key === "Z")) {
+    ev.preventDefault();
+    if (ev.shiftKey) doRedo(); else doUndo();
+  } else if ((ev.ctrlKey || ev.metaKey) && ev.key === "y") {
+    ev.preventDefault();
+    doRedo();
+  }
+});
+refreshUndoBtns();
+
 window.CAL = {
   daysInMonth: daysInMonth, firstDow: firstDow, buildGrid: buildGrid,
   buildPageSVG: buildPageSVG, buildPageEPS: buildPageEPS,
@@ -2139,6 +2923,7 @@ window.CAL = {
   FONTS: FONTS,
   FONT_PAIRS: FONT_PAIRS,
   getState: function () { return state; },
+  buildPageObjects: buildPageObjects,
   THEME_ORDER: THEME_ORDER,
   THEMES: THEMES
 };
