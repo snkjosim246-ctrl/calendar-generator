@@ -2130,6 +2130,34 @@ function parsePrompt(raw) {
   /* Named preset palettes are deliberately NOT matched any more:
      the user's own colour words and hex codes are used verbatim. */
 
+  /* --- NEGATION pass: "no X / without X / not X / never X" ---
+     The span (to the next comma/semicolon) is blanked so nothing inside it
+     can be picked up as a positive instruction below — the old parser let
+     "no dark colours" reach the dark-mode take and switch dark mode ON,
+     "no gradient" set the gradient flag, "no black" become an accent
+     colour, and "no photo background" capture the word "no" itself as the
+     photo subject. Exclusions are recorded and enforced on the mentions
+     (below) and on the applied design (applyDesign). */
+  var excludedHexes = [], negPhoto = false, negGradient = false;
+  d.excludeDark = false; d.excludeLight = false;
+  work = work.replace(/\b(?:no|not|without|never)\b([^,;.]{0,60})/g, function (whole, tail) {
+    var span = " " + tail + " ";
+    var hxM = span.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/g);
+    if (hxM) hxM.forEach(function (h) { var nx = normHex(h.slice(1)); if (excludedHexes.indexOf(nx) === -1) excludedHexes.push(nx); });
+    Object.keys(COLOUR_WORDS).forEach(function (name) {
+      if (new RegExp("\\b" + name + "\\b").test(span) && excludedHexes.indexOf(COLOUR_WORDS[name]) === -1) excludedHexes.push(COLOUR_WORDS[name]);
+    });
+    var words = span.trim().split(/\s+/).filter(Boolean);
+    if (/\bdark\b/.test(span) && (/\b(colours?|tones?|shades?|background|bg)\b/.test(span) || words.length <= 2)) d.excludeDark = true;
+    if (/\blight\b/.test(span) && (/\b(colours?|tones?|shades?|background|bg)\b/.test(span) || words.length <= 2)) d.excludeLight = true;
+    if (/\bphoto\b|\bpicture\b|\bimage\b/.test(span)) negPhoto = true;
+    if (/\bgradient\b/.test(span)) negGradient = true;
+    return " ";
+  });
+  d.excludedHexes = excludedHexes;
+  if (negPhoto) d.negPhoto = true;
+  if (negGradient) d.negGradient = true;
+
   /* --- photo background: "photo of X", "X photo background" --- */
   var photoSubject = null;
   var photoStop = "background|bg|with|and|for|font|fonts|style|theme|palette|called|titled|in|on|text|ink|" + COLOUR_ALT;
@@ -2210,7 +2238,7 @@ function parsePrompt(raw) {
   var fontRes = [
     ["script", /\bhandwritten\b|\bhandwriting\b|\bscript\b|\bcalligraphy\b/],
     ["elegant", /\belegant\b|\bluxury\b|\bluxurious\b|\bplayfair\b/],
-    ["display", /\bbold\b|\bdisplay\b|\bstrong\b|\bheavy\b|\bchunky\b/],
+    ["display", /\bbold\b|\bdisplay\b|\bstrong\b|\bheavy\b|\bchunky\b|\bplayful\b|\bfun\b|\bkids?\b|\bchildren\b/],
     ["classic", /\bclassic\b|\btraditional\b|\bvintage\b|\btimeless\b|\bretro\b/],
     ["slab", /\bslab\b/],
     ["mono", /\bmono(?:space)?\b|\btypewriter\b/],
@@ -2223,21 +2251,43 @@ function parsePrompt(raw) {
     var mm = work.match(pair[1]);
     if (mm && mm.index < bestFontAt) { bestFontAt = mm.index; bestFont = pair[0]; }
   });
-  if (bestFont) { d.fontStyle = bestFont; d.set.fontStyle = true; take(fontRes.filter(function (p) { return p[0] === bestFont; })[0][1]); }
+  if (bestFont) { d.fontStyle = bestFont; d.set.fontStyle = true; work = work.replace(new RegExp(fontRes.filter(function (p) { return p[0] === bestFont; })[0][1].source, "g"), " "); }
 
   /* --- colour WORDS, verbatim, with roles ---
      "X background" -> page background, "X text" -> text colour,
      anything else -> accent colours, in the order he named them. --- */
-  var cwRe = new RegExp("\\b(dark|deep|light|pale|pastel|bright|vivid)?\\s*(" + COLOUR_ALT + ")\\b(\\s+(background|bg|text|ink))?", "g"), cwm;
+  var MOD_ALT = "(dark|deep|light|pale|pastel|bright|vivid|soft)";
+  var cwRe = new RegExp("\\b" + MOD_ALT + "?\\s*" + MOD_ALT + "?\\s*(" + COLOUR_ALT + ")\\b(\\s+(background|bg|text|ink))?", "g"), cwm;
   while ((cwm = cwRe.exec(work)) !== null) {
-    var cword = cwm[2], chex = COLOUR_WORDS[cword], cmod = cwm[1];
-    if (cmod === "dark" || cmod === "deep") chex = hslShade(chex, -16);
-    else if (cmod === "light" || cmod === "pale" || cmod === "pastel") chex = hslShade(chex, 18);
-    else if (cmod === "bright" || cmod === "vivid") chex = hslShade(chex, 0, 18);
-    addMention(chex, (cmod ? capWord(cmod) + " " : "") + capWord(cword) + " " + chex.toUpperCase(),
-      cwm[4] === "background" || cwm[4] === "bg" ? "bg" : (cwm[4] ? "text" : null));
+    var cword = cwm[3], chex = COLOUR_WORDS[cword];
+    var cmods = [cwm[1], cwm[2]].filter(Boolean);
+    /* stacked shade words ("soft pastel pink", "dark deep green") apply
+       in order — previously only one modifier could attach, so the first
+       of two stacked words fell through as "not understood" */
+    cmods.forEach(function (cmod) {
+      if (cmod === "dark" || cmod === "deep") chex = hslShade(chex, -16);
+      else if (cmod === "light" || cmod === "pale" || cmod === "pastel") chex = hslShade(chex, 18);
+      else if (cmod === "bright" || cmod === "vivid") chex = hslShade(chex, 0, 18);
+      else if (cmod === "soft") chex = hslShade(chex, 8, -20);
+    });
+    addMention(chex, (cmods.length ? cmods.map(capWord).join(" ") + " " : "") + capWord(cword) + " " + chex.toUpperCase(),
+      cwm[5] === "background" || cwm[5] === "bg" ? "bg" : (cwm[5] ? "text" : null));
   }
-  work = work.replace(new RegExp("\\b(dark|deep|light|pale|pastel|bright|vivid)?\\s*(" + COLOUR_ALT + ")\\b(\\s+(background|bg|text|ink))?", "g"), " ");
+  work = work.replace(new RegExp("\\b" + MOD_ALT + "?\\s*" + MOD_ALT + "?\\s*(" + COLOUR_ALT + ")\\b(\\s+(background|bg|text|ink))?", "g"), " ");
+
+  /* exclusions from the negation pass are enforced on the mentions
+     themselves: an excluded colour never reaches a design role, and under
+     a "no dark colours" instruction very dark mentions are dropped too */
+  if (d.excludedHexes && d.excludedHexes.length) {
+    var hexDist = function (a, b) {
+      var A = hexToRgb(a), B = hexToRgb(b);
+      return Math.sqrt((A.r - B.r) * (A.r - B.r) + (A.g - B.g) * (A.g - B.g) + (A.b - B.b) * (A.b - B.b));
+    };
+    d.mentions = d.mentions.filter(function (mm2) {
+      return !d.excludedHexes.some(function (hx) { return hexDist(mm2.hex, hx) < 48; });
+    });
+  }
+  if (d.excludeDark) d.mentions = d.mentions.filter(function (mm2) { return relLum(mm2.hex) >= 0.12; });
 
   /* --- resolve the mentions into design roles --- */
   var bgM = null, textM = null, accentMs = [];
@@ -2292,6 +2342,11 @@ function parsePrompt(raw) {
   if (d.set.bgGradient) d.chips.push({ label: "Gradient background" });
   if (d.set.title) d.chips.push({ label: "Title · “" + d.title + "”" });
   if (d.set.subtitle) d.chips.push({ label: "Subtitle · “" + d.subtitle + "”" });
+  if (d.excludedHexes && d.excludedHexes.length) d.excludedHexes.forEach(function (hx) { d.chips.push({ label: "Excluded colour · " + hx.toUpperCase(), hex: hx }); });
+  if (d.excludeDark) d.chips.push({ label: "No dark colours" });
+  if (d.excludeLight) d.chips.push({ label: "No light colours" });
+  if (d.negPhoto) d.chips.push({ label: "No photo" });
+  if (d.negGradient) d.chips.push({ label: "No gradient" });
 
   /* --- words we could not map (listed honestly, never silently dropped) --- */
   var seen = {}, toks = work.match(/[a-z]+/g) || [];
@@ -2321,6 +2376,23 @@ function applyDesign(d) {
   if (d.set.weekStart) state.weekStart = d.weekStart;
   if (d.set.title) state.setTitle = d.title;
   if (d.set.subtitle) state.setSubtitle = d.subtitle;
+  /* "no dark colours" / "no light colours" are enforced on the APPLIED
+     design too: a dark background colour left over from a previous design
+     is cleared (the theme's own light paper returns) and dark mode is
+     switched off, so the instruction holds for the whole page, not just
+     for the colours named in this prompt */
+  if (d.excludeDark) {
+    state.darkMode = false;
+    if (state.bgColour && relLum(state.bgColour) < 0.35) state.bgColour = null;
+    if (state.textColour && relLum(state.textColour) < 0.15) state.textColour = null;
+    if (state.customPalette) {
+      if (relLum(state.customPalette.accent) < 0.12) state.customPalette.accent = hslShade(state.customPalette.accent, 30);
+      if (relLum(state.customPalette.accent2) < 0.12) state.customPalette.accent2 = hslShade(state.customPalette.accent2, 30);
+    }
+  }
+  if (d.excludeLight && state.bgColour && relLum(state.bgColour) > 0.8) state.bgColour = null;
+  if (d.negGradient) state.bgGradient = false;
+  if (d.negPhoto) state.photoBg = null;
   syncControlsFromState();
   render();
 }
