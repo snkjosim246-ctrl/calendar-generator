@@ -1019,6 +1019,9 @@ var state = {
   projectName: "",        // toolbar project name — names the set ZIP when set
   layout: { art: "top", titleAlign: "left" }, // prompt-composed placement: art region + month-name alignment
   calm: false,            // prompt density word ("minimal detail") — scenes draw fewer decorative extras
+  artKind: "scene",       // 'scene' (code-drawn library) | 'drawing' | 'drawn' (subject drawn on demand) | 'failed'
+  drawnArt: null,         // {subject, prims, bg} — art drawn on demand for a named subject outside the library
+  artSubject: "",         // the subject phrase the drawn / placeholder art is about
   edits: {}               // Studio editor per-page object edits: edits[m0] = {order, objs}
 };
 function theme() { return THEMES[state.theme]; }
@@ -1308,8 +1311,39 @@ function textOn(hex) {
   var lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
   return lum > 0.70 ? "#26303c" : "#ffffff";
 }
+function capPhrase(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+/* The name the current header art goes by — the drawn subject when the
+   art was drawn on demand, otherwise the library theme's name. */
+function artName() {
+  if (state.artKind !== "scene" && state.artSubject) return capPhrase(state.artSubject);
+  if (state.artKind === "drawn" && state.drawnArt) return capPhrase(state.drawnArt.subject);
+  return theme().name;
+}
+/* The placeholder shown while a named subject is being drawn — and,
+   if drawing fails, the honest note that stays on the page. The art
+   region is outlined and the subject is named; nothing else is ever
+   substituted into the space. Authored in canonical band space and
+   placed by placePrims like any other art. */
+function artPlaceholderPrims(failed) {
+  var C = pageColors(), P = palette();
+  var col = failed ? "#b0492f" : P.accent;
+  var msg = failed ? ("Could not draw \u201C" + state.artSubject + "\u201D")
+                   : ("Drawing \u201C" + state.artSubject + "\u201D\u2026");
+  var sub = failed ? "The art space stays empty \u2014 no other scene was substituted."
+                   : "Your named scene is being drawn now.";
+  return [
+    { t: "line", x1: 16, y1: 16, x2: PW - 16, y2: 16, stroke: col, sw: 3 },
+    { t: "line", x1: PW - 16, y1: 16, x2: PW - 16, y2: BAND_H - 16, stroke: col, sw: 3 },
+    { t: "line", x1: PW - 16, y1: BAND_H - 16, x2: 16, y2: BAND_H - 16, stroke: col, sw: 3 },
+    { t: "line", x1: 16, y1: BAND_H - 16, x2: 16, y2: 16, stroke: col, sw: 3 },
+    { t: "text", x: PW / 2, y: BAND_H / 2 - 6, str: msg, size: 42, font: "sans", weight: 700, fill: C.ink, anchor: "middle" },
+    { t: "text", x: PW / 2, y: BAND_H / 2 + 44, str: sub, size: 26, font: "sans", weight: 400, fill: C.muted, anchor: "middle" }
+  ];
+}
 function bandColors(T, S) {
   // [top colour, bottom colour] of the scene band, for text contrast.
+  if (state.artKind === "drawn" && state.drawnArt) return [state.drawnArt.bg, state.drawnArt.bg];
+  if (state.artKind === "drawing" || state.artKind === "failed") { var pc0 = pageColors(); return [pc0.paper, pc0.paper]; }
   if (state.theme === "mountains" || state.theme === "ocean") return [S.sky[0], state.theme === "mountains" ? S.near : S.waves[3]];
   if (state.theme === "party" || state.theme === "night") return [S.sky[0], S.sky[1]];
   if (state.theme === "geometric") return [S.bg, S.bg];
@@ -1355,9 +1389,96 @@ function objOrder(m0) {
   if (!pe.order) pe.order = OBJECT_DEFS.map(function (d) { return d.id; });
   return pe.order;
 }
+/* ================= Path-data engine =================
+   On-demand art arrives as SVG paths. Paths are normalised ONCE into
+   absolute segments (M / L / C / Q / Z only — arcs and shorthand
+   commands are rejected by the validator) and stored as "path"
+   primitives, so placement, the editor, SVG and EPS all treat drawn
+   art exactly like the code-drawn library scenes. */
+function parsePathData(d) {
+  if (typeof d !== "string" || !d) return null;
+  var toks = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g);
+  if (!toks) return null;
+  var segs = [], i = 0, cmd = null, cx = 0, cy = 0, sx0 = 0, sy0 = 0;
+  function isCmd(t) { return /^[a-zA-Z]$/.test(t); }
+  function num() { return parseFloat(toks[i++]); }
+  function hasNum() { return i < toks.length && !isCmd(toks[i]); }
+  while (i < toks.length) {
+    if (isCmd(toks[i])) { cmd = toks[i]; i++; }
+    if (!cmd) return null;
+    var rel = cmd === cmd.toLowerCase();
+    var C = cmd.toUpperCase();
+    if (C === "Z") {
+      segs.push({ c: "Z", pts: [] });
+      cx = sx0; cy = sy0; cmd = null;
+      continue;
+    }
+    if (C === "S" || C === "T" || C === "A") return null;
+    var need = (C === "C") ? 6 : (C === "Q") ? 4 : (C === "H" || C === "V") ? 1 : 2;
+    var first = true;
+    while (hasNum()) {
+      var v = [], j;
+      for (j = 0; j < need; j++) { if (!hasNum()) return null; v.push(num()); }
+      if (C === "M") {
+        var mx = rel ? cx + v[0] : v[0], my = rel ? cy + v[1] : v[1];
+        if (first) { segs.push({ c: "M", pts: [mx, my] }); sx0 = mx; sy0 = my; }
+        else segs.push({ c: "L", pts: [mx, my] });
+        cx = mx; cy = my;
+      } else if (C === "L") {
+        var lx = rel ? cx + v[0] : v[0], ly = rel ? cy + v[1] : v[1];
+        segs.push({ c: "L", pts: [lx, ly] }); cx = lx; cy = ly;
+      } else if (C === "H") {
+        var hx = rel ? cx + v[0] : v[0];
+        segs.push({ c: "L", pts: [hx, cy] }); cx = hx;
+      } else if (C === "V") {
+        var vy = rel ? cy + v[0] : v[0];
+        segs.push({ c: "L", pts: [cx, vy] }); cy = vy;
+      } else if (C === "C") {
+        var p = [rel ? cx + v[0] : v[0], rel ? cy + v[1] : v[1], rel ? cx + v[2] : v[2], rel ? cy + v[3] : v[3], rel ? cx + v[4] : v[4], rel ? cy + v[5] : v[5]];
+        segs.push({ c: "C", pts: p }); cx = p[4]; cy = p[5];
+      } else if (C === "Q") {
+        var q = [rel ? cx + v[0] : v[0], rel ? cy + v[1] : v[1], rel ? cx + v[2] : v[2], rel ? cy + v[3] : v[3]];
+        segs.push({ c: "Q", pts: q }); cx = q[2]; cy = q[3];
+      } else return null;
+      first = false;
+      if (C === "M") { C = "L"; need = 2; }
+    }
+    if (first) return null; /* a command with no numbers */
+  }
+  return segs.length ? segs : null;
+}
+function serializeSegs(segs, mapFn) {
+  function R(v) { return Math.round(v * 10) / 10; }
+  var out = [];
+  segs.forEach(function (s) {
+    if (s.c === "Z") { out.push("Z"); return; }
+    var nums = [];
+    for (var j = 0; j < s.pts.length; j += 2) {
+      var pt = mapFn ? mapFn(s.pts[j], s.pts[j + 1]) : [s.pts[j], s.pts[j + 1]];
+      nums.push(R(pt[0]), R(pt[1]));
+    }
+    out.push(s.c + nums.join(" "));
+  });
+  return out.join(" ");
+}
+function pathBBox(d) {
+  var segs = parsePathData(d);
+  if (!segs) return { x: 0, y: 0, w: 0, h: 0 };
+  var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  segs.forEach(function (s) {
+    for (var j = 0; j < s.pts.length; j += 2) {
+      x0 = Math.min(x0, s.pts[j]); x1 = Math.max(x1, s.pts[j]);
+      y0 = Math.min(y0, s.pts[j + 1]); y1 = Math.max(y1, s.pts[j + 1]);
+    }
+  });
+  if (x0 === Infinity) return { x: 0, y: 0, w: 0, h: 0 };
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 function primBBox(p) {
   var i, x0, y0, x1, y1;
   switch (p.t) {
+    case "path": return pathBBox(p.d);
     case "rect": case "image": return { x: p.x, y: p.y, w: p.w, h: p.h };
     case "circle": return { x: p.cx - p.r, y: p.cy - p.r, w: p.r * 2, h: p.r * 2 };
     case "ellipse": return { x: p.cx - p.rx, y: p.cy - p.ry, w: p.rx * 2, h: p.ry * 2 };
@@ -1446,6 +1567,11 @@ function placePrims(prims, R) {
           q.sw = Math.max(1, Math.round(p.sw * s)); break;
         case "polygon":
           q.pts = p.pts.map(function (pt) { return [RX(pt[0], pt[1]), RY(pt[0], pt[1])]; }); break;
+        case "path": {
+          var rsegs = parsePathData(p.d);
+          q.d = rsegs ? serializeSegs(rsegs, function (x, y) { return [RX(x, y), RY(x, y)]; }) : p.d;
+          break;
+        }
         case "text":
           q.x = RX(p.x, p.y); q.y = RY(p.x, p.y); q.size = Math.round(p.size * s); break;
       }
@@ -1480,6 +1606,11 @@ function placePrims(prims, R) {
         q.x1 = X(p.x1); q.y1 = Y(p.y1); q.x2 = X(p.x2); q.y2 = Y(p.y2); q.sw = Math.max(1, Math.round(p.sw * (sx + sy) / 2)); break;
       case "polygon":
         q.pts = p.pts.map(function (pt) { return [X(pt[0]), Y(pt[1])]; }); break;
+      case "path": {
+        var psegs = parsePathData(p.d);
+        q.d = psegs ? serializeSegs(psegs, function (x, y) { return [X(x), Y(y)]; }) : p.d;
+        break;
+      }
       case "text":
         q.x = X(p.x); q.y = Y(p.y); q.size = Math.round(p.size * sy); break;
     }
@@ -1535,11 +1666,21 @@ function buildPageObjects(m0) {
     buckets.background.push({ t: "rect", x: 0, y: 0, w: PW, h: BAND_H, fill: C.paper, alpha: 0.30 });
     buckets.background.push({ t: "rect", x: 0, y: BAND_H - 40, w: PW, h: PH - BAND_H + 40, fill: C.paper, alpha: 0.88 });
   } else if (artRegion) {
-    buckets.header = placePrims(SCENES[state.theme](m0, S, P, rand, { line: C.line, calm: state.calm }), artRegion);
+    if (state.artKind === "drawn" && state.drawnArt) {
+      /* Subject drawn on demand for the user's own words — a normal
+         composition element, placed by the same geometry as any scene. */
+      buckets.header = placePrims(state.drawnArt.prims, artRegion);
+    } else if (state.artKind === "drawing" || state.artKind === "failed") {
+      /* Honest placeholder: the art space is outlined and named, never
+         quietly filled with a different scene. */
+      buckets.header = placePrims(artPlaceholderPrims(state.artKind === "failed"), artRegion);
+    } else {
+      buckets.header = placePrims(SCENES[state.theme](m0, S, P, rand, { line: C.line, calm: state.calm }), artRegion);
+    }
   }
 
   var bc = bandColors(T, S);
-  var lightBand = (state.theme === "botanical" || state.theme === "minimal");
+  var lightBand = state.artKind === "scene" && (state.theme === "botanical" || state.theme === "minimal");
   var topCol, seasonCol, subCol, monthCol;
   if (G.overArt) {
     topCol = lightBand ? T.onScene : textOn(bc[0]);
@@ -1614,7 +1755,7 @@ function buildPageObjects(m0) {
   buckets.decoration.push({ t: "circle", cx: G.footCx - 26, cy: G.footY - 34, r: 4.5, fill: P.accent2 });
   buckets.decoration.push({ t: "circle", cx: G.footCx, cy: G.footY - 34, r: 4.5, fill: P.accent });
   buckets.decoration.push({ t: "circle", cx: G.footCx + 26, cy: G.footY - 34, r: 4.5, fill: P.accent2 });
-  buckets.decoration.push({ t: "text", x: G.footCx, y: G.footY, str: (state.setTitle || T.name) + "  ·  " + MONTHS[m0] + " " + state.year, size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 400, fill: footCol, anchor: "middle" });
+  buckets.decoration.push({ t: "text", x: G.footCx, y: G.footY, str: (state.setTitle || artName()) + "  ·  " + MONTHS[m0] + " " + state.year, size: Math.round(23 * state.bodyScale), font: bodyFont, weight: 400, fill: footCol, anchor: "middle" });
 
   // Assemble in this page's paint order, applying the editor overrides
   // (font / text size / colour) into the primitives themselves. The
@@ -1647,7 +1788,9 @@ function buildPageObjects(m0) {
         });
       }
     }
-    out.push({ id: id, name: (def ? def.name : baseId) + (isCopyId(id) ? " copy" : ""), prims: prims, bbox: unionBBox(prims), edit: e });
+    var objName = (def ? def.name : baseId) + (isCopyId(id) ? " copy" : "");
+    if (id === "header" && state.artKind === "drawn" && state.drawnArt) objName = "Art · " + capPhrase(state.drawnArt.subject);
+    out.push({ id: id, name: objName, prims: prims, bbox: unionBBox(prims), edit: e });
   });
   return out;
 }
@@ -1682,6 +1825,9 @@ function primToSVG(p, gradId) {
       return '<ellipse cx="' + p.cx + '" cy="' + p.cy + '" rx="' + p.rx + '" ry="' + p.ry + '" fill="' + fill + '" transform="rotate(' + (p.rot || 0) + ' ' + p.cx + ' ' + p.cy + ')"/>';
     case "polygon":
       return '<polygon points="' + ptsStr(p.pts) + '" fill="' + fill + '"/>';
+    case "path":
+      return '<path d="' + p.d + '" fill="' + fill + '"' +
+        (p.alpha != null ? ' fill-opacity="' + p.alpha + '"' : "") + "/>";
     case "line":
       return '<line x1="' + p.x1 + '" y1="' + p.y1 + '" x2="' + p.x2 + '" y2="' + p.y2 + '" stroke="' + p.stroke + '" stroke-width="' + p.sw + '" stroke-linecap="' + (p.cap || "butt") + '"/>';
     case "semi":
@@ -1739,7 +1885,7 @@ function buildPageSVG(m0) {
     defs += "<style>@font-face{font-family:'UserFont';src:url(" + state.uploadedFont.dataUrl + ") format('" + state.uploadedFont.format + "');}</style>";
   }
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + PW + " " + PH + '" width="' + PW + '" height="' + PH + '">' +
-    "<title>" + svgEsc((state.setTitle || theme().name) + " — " + MONTHS[m0] + " " + state.year) + "</title>" +
+    "<title>" + svgEsc((state.setTitle || artName()) + " — " + MONTHS[m0] + " " + state.year) + "</title>" +
     (defs ? "<defs>" + defs + "</defs>" : "") + body + "</svg>";
 }
 
@@ -1794,6 +1940,36 @@ function primToEPS(p) {
       for (i = 1; i < p.pts.length; i++) s += " " + epsNum(p.pts[i][0]) + " " + epsNum(PH - p.pts[i][1]) + " lineto";
       out.push(s + " closepath fill");
       break;
+    case "path": {
+      var psegs = parsePathData(p.d);
+      if (!psegs) break;
+      out.push(epsCol(p.fill));
+      var ps = ["newpath"], pcx = 0, pcy = 0, psx = 0, psy = 0;
+      psegs.forEach(function (sg) {
+        if (sg.c === "M") {
+          ps.push(epsNum(sg.pts[0]) + " " + epsNum(PH - sg.pts[1]) + " moveto");
+          pcx = sg.pts[0]; pcy = sg.pts[1]; psx = pcx; psy = pcy;
+        } else if (sg.c === "L") {
+          ps.push(epsNum(sg.pts[0]) + " " + epsNum(PH - sg.pts[1]) + " lineto");
+          pcx = sg.pts[0]; pcy = sg.pts[1];
+        } else if (sg.c === "C") {
+          ps.push(epsNum(sg.pts[0]) + " " + epsNum(PH - sg.pts[1]) + " " + epsNum(sg.pts[2]) + " " + epsNum(PH - sg.pts[3]) + " " + epsNum(sg.pts[4]) + " " + epsNum(PH - sg.pts[5]) + " curveto");
+          pcx = sg.pts[4]; pcy = sg.pts[5];
+        } else if (sg.c === "Q") {
+          /* quadratic -> cubic: control points at 2/3 along */
+          var q1x = pcx + (2 / 3) * (sg.pts[0] - pcx), q1y = pcy + (2 / 3) * (sg.pts[1] - pcy);
+          var q2x = sg.pts[2] + (2 / 3) * (sg.pts[0] - sg.pts[2]), q2y = sg.pts[3] + (2 / 3) * (sg.pts[1] - sg.pts[3]);
+          ps.push(epsNum(q1x) + " " + epsNum(PH - q1y) + " " + epsNum(q2x) + " " + epsNum(PH - q2y) + " " + epsNum(sg.pts[2]) + " " + epsNum(PH - sg.pts[3]) + " curveto");
+          pcx = sg.pts[2]; pcy = sg.pts[3];
+        } else if (sg.c === "Z") {
+          ps.push("closepath");
+          pcx = psx; pcy = psy;
+        }
+      });
+      ps.push("fill");
+      out.push(ps.join(" "));
+      break;
+    }
     case "line":
       out.push(epsCol(p.stroke));
       out.push(epsNum(p.sw) + " setlinewidth " + (p.cap === "round" ? "1" : "0") + " setlinecap");
@@ -1830,7 +2006,7 @@ function buildPageEPS(m0) {
   var lines = [
     "%!PS-Adobe-3.0 EPSF-3.0",
     "%%BoundingBox: 0 0 " + PW + " " + PH,
-    "%%Title: " + (state.setTitle || theme().name) + " - " + MONTHS[m0] + " " + state.year,
+    "%%Title: " + (state.setTitle || artName()) + " - " + MONTHS[m0] + " " + state.year,
     "%%Creator: Calendar Generator",
     "%%Pages: 1",
     "%%EndComments"
@@ -1964,7 +2140,7 @@ THEME_ORDER.forEach(function (key) {
   b.addEventListener("click", function () {
     /* An example loads as a fresh composition of editable elements:
        default placement, no leftover per-page edits. */
-    state.theme = key; state.accentIdx = 0; state.customPalette = null;
+    state.theme = key; state.accentIdx = 0; state.customPalette = null; state.artKind = "scene"; state.drawnArt = null; state.artSubject = "";
     state.bgColour = null; state.textColour = null;
     state.layout = { art: "top", titleAlign: "left" }; state.calm = false; state.edits = {};
     refreshStyleButtons(); buildSwatches(); syncLayoutSegs(); render();
@@ -2053,7 +2229,11 @@ function render() {
   } else {
     stageTitle.textContent = MONTHS[state.month] + " " + state.year;
   }
-  stageSub.textContent = T.name + " theme · " + P.name + " palette · " +
+  stageSub.textContent = (state.artKind === "drawn" && state.drawnArt
+    ? "\u201C" + capPhrase(state.drawnArt.subject) + "\u201D · art drawn for your words · "
+    : state.artKind === "failed"
+    ? "Art not drawn · "
+    : T.name + " theme · ") + P.name + " palette · " +
     (state.fontStyle ? FONT_PAIRS[state.fontStyle].label + " font · " : "") +
     (state.photoBg ? "Photo background · " : "") +
     (state.bgColour ? "Background " + state.bgColour.toUpperCase() + " · " : "") +
@@ -2342,7 +2522,7 @@ var COLOUR_WORDS = {
   indigo: "#3d4e8c", purple: "#6d4fa1", violet: "#7d6bb5", lavender: "#8f7fc0", lilac: "#a58fc9",
   pink: "#d96a92", rose: "#c4506e", magenta: "#b83a7d", plum: "#7d4462", berry: "#a83272",
   silver: "#9aa3ad", grey: "#6b7280", gray: "#6b7280", charcoal: "#3c4148", black: "#2b2b28", white: "#e8e6df",
-  sand: "#cbb27f"
+  sand: "#cbb27f", terracotta: "#c96f4a"
 };
 var COLOUR_ALT = Object.keys(COLOUR_WORDS).sort(function (a, b) { return b.length - a.length; }).join("|");
 var MONTH_ABBR = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -2367,6 +2547,57 @@ Object.keys(COLOUR_WORDS).forEach(function (w) { STOPWORDS[w] = 1; });
  "move", "put", "place", "shift"].forEach(function (w) { STOPWORDS[w] = 1; });
 
 function capWord(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+/* ================= Subject-on-demand probe =================
+   Jasim's standing rule: whatever subject he names in the prompt, the
+   tool must produce THAT subject. The code-drawn library covers its
+   seven scenes instantly and deterministically; a named subject
+   OUTSIDE the library is never quietly replaced by a library scene —
+   it is drawn on demand (see startSubjectDraw) or honestly reported.
+   The probe scans each comma segment for content words the library
+   does not cover. A segment is skipped when it is framing ("for my
+   office"), a font instruction, or pure colour/description. */
+var SUBJ_COVERED = {};
+("mountain mountains alpine peak peaks hill hills ocean sea beach wave waves coastal seaside nautical " +
+ "botanical floral flower flowers garden leaves leaf bloom blooms plant plants flora geometric bauhaus abstract shape shapes " +
+ "balloon balloons party birthday celebration confetti kid kids child children star stars night moon starry galaxy " +
+ "minimal minimalist zen clean simple plain nature natural sun").split(" ").forEach(function (w) { SUBJ_COVERED[w] = 1; });
+var SUBJ_FRAMING = {};
+("calendar calendars set sets wall desk page pages theme themed name title heading centred centered center centre middle " +
+ "left right top bottom side column panel art artwork header scene design pattern font fonts year years month months full week " +
+ "start starts background bg picture photo image print printable planner organizer schedule one per each every first").split(" ").forEach(function (w) { SUBJ_FRAMING[w] = 1; });
+var SUBJ_MODS = {};
+("dark deep light pale pastel bright vivid soft warm cool cold hot bold big large huge small tiny thin thick heavy strong calm sparse dense").split(" ").forEach(function (w) { SUBJ_MODS[w] = 1; });
+function probeSubject(work) {
+  var segs = [], last = 0, mm, re = /[,;]/g;
+  while ((mm = re.exec(work)) !== null) { segs.push({ text: work.slice(last, mm.index), start: last }); last = mm.index + 1; }
+  segs.push({ text: work.slice(last), start: last });
+  for (var si = 0; si < segs.length; si++) {
+    var seg = segs[si];
+    var toks = seg.text.match(/[a-z]+/g) || [];
+    if (!toks.length) continue;
+    if (toks.indexOf("font") !== -1 || toks.indexOf("fonts") !== -1) continue;
+    if (/^(for|to|from|by|with)$/.test(toks[0])) continue;
+    var firstContent = -1, firstUncovered = -1, ti, w;
+    for (ti = 0; ti < toks.length; ti++) {
+      w = toks[ti];
+      if (SUBJ_FRAMING[w] || STOPWORDS[w] || COLOUR_WORDS[w] || SUBJ_MODS[w]) continue;
+      if (firstContent === -1) firstContent = ti;
+      if (!SUBJ_COVERED[w]) { firstUncovered = ti; break; }
+    }
+    if (firstUncovered === -1) continue;
+    var phraseToks = toks.slice(firstContent);
+    var TRAIL = { at: 1, on: 1, the: 1, top: 1, bottom: 1, left: 1, right: 1, theme: 1, themed: 1, calendar: 1, calendars: 1, set: 1 };
+    while (phraseToks.length && TRAIL[phraseToks[phraseToks.length - 1]]) phraseToks.pop();
+    while (phraseToks.length && /^(and|with)$/.test(phraseToks[phraseToks.length - 1])) phraseToks.pop();
+    if (!phraseToks.length) continue;
+    var phrase = phraseToks.join(" ");
+    if (phrase.length < 3 || phrase.length > 60) continue;
+    var idx = work.indexOf(toks[firstUncovered], seg.start);
+    return { phrase: phrase, firstIdx: idx === -1 ? seg.start : idx };
+  }
+  return null;
+}
 
 /* parsePrompt(raw) -> design object:
    { set:{...flags}, year, month, fullYear, weekStart, theme,
@@ -2504,7 +2735,9 @@ function parsePrompt(raw) {
   if (take(/\bmonday\b/)) { d.weekStart = 1; d.set.weekStart = true; }
   else if (take(/\bsunday\b/)) { d.weekStart = 0; d.set.weekStart = true; }
 
-  /* --- theme words (earliest mention wins) --- */
+  /* --- theme words (earliest mention wins) — unless the prompt names
+     a subject OUTSIDE the library first: that subject is drawn on
+     demand, never silently replaced by the nearest library scene --- */
   if (!d.set.theme) {
     var themeRes = [
       ["mountains", /\bmountains?\b|\balpine\b|\bpeaks?\b|\bhills?\b/],
@@ -2520,7 +2753,14 @@ function parsePrompt(raw) {
       var mm = work.match(pair[1]);
       if (mm && mm.index < bestAt) { bestAt = mm.index; bestTheme = pair[0]; }
     });
-    if (bestTheme) {
+    var subjProbe = d.set.photo ? null : probeSubject(work);
+    if (subjProbe && (!bestTheme || subjProbe.firstIdx < bestAt)) {
+      /* The named subject wins over any library word inside or after
+         its phrase ("city skyline at night" is a skyline, not the
+         library's night hills). The phrase's words stay in `work`;
+         they are filtered out of the unknown list at the end. */
+      d.subject = subjProbe.phrase; d.set.subject = true;
+    } else if (bestTheme) {
       d.theme = bestTheme; d.set.theme = true;
       /* every mention of the winning subject is consumed, so a second
          subject word ("birthday" after "kids") never falls through as
@@ -2612,7 +2852,7 @@ function parsePrompt(raw) {
   /* --- colour WORDS, verbatim, with roles ---
      "X background" -> page background, "X text" -> text colour,
      anything else -> accent colours, in the order he named them. --- */
-  var MOD_ALT = "(dark|deep|light|pale|pastel|bright|vivid|soft)";
+  var MOD_ALT = "(dark|deep|light|pale|pastel|bright|vivid|soft|warm|cool)";
   var cwRe = new RegExp("\\b" + MOD_ALT + "?\\s*" + MOD_ALT + "?\\s*(" + COLOUR_ALT + ")\\b(\\s+(background|bg|text|ink))?", "g"), cwm;
   while ((cwm = cwRe.exec(work)) !== null) {
     var cword = cwm[3], chex = COLOUR_WORDS[cword];
@@ -2625,6 +2865,8 @@ function parsePrompt(raw) {
       else if (cmod === "light" || cmod === "pale" || cmod === "pastel") chex = hslShade(chex, 18);
       else if (cmod === "bright" || cmod === "vivid") chex = hslShade(chex, 0, 18);
       else if (cmod === "soft") chex = hslShade(chex, 8, -20);
+      else if (cmod === "warm") chex = blend(chex, "#e8873a", 0.15);
+      else if (cmod === "cool") chex = blend(chex, "#3a6ea8", 0.15);
     });
     addMention(chex, (cmods.length ? cmods.map(capWord).join(" ") + " " : "") + capWord(cword) + " " + chex.toUpperCase(),
       cwm[5] === "background" || cwm[5] === "bg" ? "bg" : (cwm[5] ? "text" : null));
@@ -2681,6 +2923,7 @@ function parsePrompt(raw) {
   if (d.fullYear) d.chips.push({ label: "Full year · 12 pages" });
   else if (d.set.month) d.chips.push({ label: MONTHS[d.month] + " only" });
   if (d.set.theme) d.chips.push({ label: THEMES[d.theme].name });
+  if (d.set.subject) d.chips.push({ label: "Art · " + capPhrase(d.subject) + " · drawn for your words" });
   if (d.set.bgColour) d.chips.push({ label: "Background · " + d.bgColour.toUpperCase(), hex: d.bgColour });
   if (d.set.colour && d.accentHexes) d.accentHexes.forEach(function (hx2, ix) {
     d.chips.push({ label: (ix === 0 ? "Accent · " : "Accent 2 · ") + hx2.toUpperCase(), hex: hx2 });
@@ -2712,12 +2955,20 @@ function parsePrompt(raw) {
   toks.forEach(function (t) {
     if (!STOPWORDS[t] && !seen[t]) { seen[t] = 1; if (d.unknown.length < 8) d.unknown.push(t); }
   });
+  if (d.set.subject) {
+    /* The subject's own words are not "not understood" — they are the
+       drawing brief. */
+    var subjToks = {};
+    d.subject.split(" ").forEach(function (t) { subjToks[t] = 1; });
+    d.unknown = d.unknown.filter(function (t) { return !subjToks[t]; });
+  }
   return d;
 }
 
 function applyDesign(d) {
   if (d.set.year) state.year = d.year;
-  if (d.set.theme) { state.theme = d.theme; state.accentIdx = 0; state.customPalette = null; }
+  if (d.set.theme) { state.theme = d.theme; state.accentIdx = 0; state.customPalette = null; state.artKind = "scene"; state.drawnArt = null; state.artSubject = ""; }
+  if (d.set.subject) { state.artKind = "drawing"; state.artSubject = d.subject; state.drawnArt = null; }
   if (d.set.colour) state.customPalette = d.custom;
   if (d.set.bgColour) state.bgColour = d.bgColour;
   if (d.set.textColour) state.textColour = d.textColour;
@@ -2837,6 +3088,179 @@ function promptError(err) {
   if (err && err.name === "AbortError") return "The request timed out. Check your connection and try again.";
   return "Something went wrong while contacting Gemini. Please try again.";
 }
+/* ================= Subject-on-demand drawing =================
+   When the prompt names a subject the code-drawn library does not
+   cover, Gemini draws it as FLAT SVG (the VectorForge discipline:
+   paths only, flat fills, named groups, closed paths). The reply is
+   validated hard; invalid output is retried up to 3 times. A drawn
+   subject becomes a normal composition element. If drawing fails,
+   the page keeps an honest placeholder naming the subject — another
+   scene is NEVER substituted. Drawn subjects are cached in
+   localStorage by subject + palette, so a repeat prompt is instant. */
+var DRAWN_CACHE_KEY = "cg_drawn_art_v1";
+function drawnCacheKey(subject) {
+  var P = palette();
+  return subject.toLowerCase() + "|" + P.accent + "|" + P.accent2 + "|" + (state.darkMode ? "dark" : "light");
+}
+function loadDrawnCache() {
+  try { return JSON.parse(localStorage.getItem(DRAWN_CACHE_KEY) || "{}") || {}; } catch (e) { return {}; }
+}
+function saveDrawnCache(map) {
+  try { localStorage.setItem(DRAWN_CACHE_KEY, JSON.stringify(map)); } catch (e) { /* storage full/blocked: drawing still works, just uncached */ }
+}
+function geminiText(key, instruction, timeoutMs) {
+  var url = "https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_MODEL +
+            ":generateContent?key=" + encodeURIComponent(key);
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 25000) : null;
+  function done() { if (timer) clearTimeout(timer); }
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: instruction }] }],
+      generationConfig: { temperature: 0.4 }
+    }),
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function (resp) {
+    if (resp.status === 429) { done(); throw new Error("QUOTA"); }
+    if (resp.status === 400 || resp.status === 403) { done(); throw new Error("BADKEY"); }
+    if (!resp.ok) { done(); throw new Error("HTTP " + resp.status); }
+    return resp.json();
+  }).then(function (data) {
+    done();
+    var parts = data && data.candidates && data.candidates[0] &&
+                data.candidates[0].content && data.candidates[0].content.parts;
+    var text = "";
+    if (parts) parts.forEach(function (p) { if (p.text) text += p.text; });
+    return text;
+  }, function (err) { done(); throw err; });
+}
+function drawingInstruction(subject, excludeDark) {
+  var P = palette();
+  return "You are a vector illustrator. Draw this calendar header scene as FLAT SVG: \u201C" + subject + "\u201D.\n" +
+    "Canvas: <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1240 600\"> \u2014 a wide banner; the scene fills the whole canvas.\n" +
+    "STRICT RULES \u2014 the file is rejected unless every rule is followed:\n" +
+    "1. Reply with ONLY the SVG code. No markdown fences, no explanation, nothing before or after.\n" +
+    "2. Use ONLY <path> elements, grouped inside <g id=\"...\"> groups with meaningful names. No other shape elements, no <text>, no <image>.\n" +
+    "3. Every path has a flat fill with a 6-digit hex colour (fill=\"#rrggbb\") and is CLOSED (its d ends with Z).\n" +
+    "4. NO strokes, NO gradients, NO filters, NO opacity, NO transforms. Path commands M, L, C, Q, Z only, with absolute coordinates \u2014 no arcs (no A command).\n" +
+    "5. The FIRST path is the background: M0 0 L1240 0 L1240 600 L0 600 Z, filled with the scene's main sky/background colour.\n" +
+    "6. Build the scene mainly from these colours and their shades: " + P.accent + ", " + P.accent2 + ". " +
+    (excludeDark ? "Use a LIGHT palette throughout \u2014 no dark colours anywhere. " : "") +
+    "Simple bold shapes, clean professional stock-illustration look, 8\u201330 paths in total.\n" +
+    "7. The subject must be unmistakable: " + subject + ".";
+}
+/* Validate a drawn SVG reply and convert it to "path" primitives in
+   canonical band space (PW \u00D7 BAND_H). Returns {prims, bg} or null. */
+function validateDrawnSVG(text) {
+  if (!text) return null;
+  var s = String(text), a = s.indexOf("<svg"), b = s.lastIndexOf("</svg>");
+  if (a === -1 || b === -1 || b < a) return null;
+  s = s.slice(a, b + 6);
+  var doc;
+  try { doc = new DOMParser().parseFromString(s, "image/svg+xml"); } catch (e) { return null; }
+  if (!doc || doc.getElementsByTagName("parsererror").length) return null;
+  var root = doc.documentElement;
+  if (!root || root.tagName !== "svg") return null;
+  var vb = (root.getAttribute("viewBox") || "0 0 1240 600").split(/[\s,]+/).map(Number);
+  if (vb.length !== 4 || !(vb[2] > 0) || !(vb[3] > 0)) return null;
+  var all = root.getElementsByTagName("*"), i, el;
+  for (i = 0; i < all.length; i++) {
+    el = all[i];
+    if (el.tagName !== "svg" && el.tagName !== "g" && el.tagName !== "path") return null;
+    if (el.getAttribute("transform")) return null;
+    if (el.getAttribute("filter") || el.getAttribute("opacity")) return null;
+  }
+  var paths = root.getElementsByTagName("path");
+  if (paths.length < 2 || paths.length > 60) return null;
+  var sx = PW / vb[2], sy = BAND_H / vb[3], ox = -vb[0] * sx, oy = -vb[1] * sy;
+  var prims = [];
+  for (i = 0; i < paths.length; i++) {
+    el = paths[i];
+    var fill = (el.getAttribute("fill") || "").trim().toLowerCase();
+    if (/^#[0-9a-f]{3}$/.test(fill)) fill = "#" + fill[1] + fill[1] + fill[2] + fill[2] + fill[3] + fill[3];
+    if (!/^#[0-9a-f]{6}$/.test(fill)) return null;
+    var stroke = el.getAttribute("stroke");
+    if (stroke && stroke !== "none") return null;
+    if (el.getAttribute("fill-opacity") || el.getAttribute("stroke-width")) return null;
+    var segs = parsePathData(el.getAttribute("d") || "");
+    if (!segs) return null;
+    var closed = false;
+    segs.forEach(function (sg) { if (sg.c === "Z") closed = true; });
+    if (!closed) return null;
+    prims.push({ t: "path", d: serializeSegs(segs, function (x, y) { return [ox + x * sx, oy + y * sy]; }), fill: fill });
+  }
+  var bg = prims[0].fill;
+  for (i = 0; i < prims.length; i++) {
+    var bb = pathBBox(prims[i].d);
+    if (bb.w >= PW * 0.97 && bb.h >= BAND_H * 0.97) { bg = prims[i].fill; break; }
+  }
+  return { prims: prims, bg: bg };
+}
+/* Draw the named subject (or serve it from the cache), then render.
+   noteFn, when given, receives progress/final messages (Refine uses
+   its own status line); the main prompt status is the default. */
+function startSubjectDraw(subject, opts, noteFn) {
+  opts = opts || {};
+  function note(msg, kind) {
+    if (noteFn) noteFn(msg);
+    else setPromptStatus(msg, kind || "");
+  }
+  var cacheKey = drawnCacheKey(subject);
+  var cache = loadDrawnCache();
+  if (cache[cacheKey] && cache[cacheKey].prims) {
+    state.drawnArt = { subject: subject, prims: cache[cacheKey].prims, bg: cache[cacheKey].bg };
+    state.artKind = "drawn"; state.artSubject = subject;
+    render();
+    note("Done \u2014 the \u201C" + subject + "\u201D art was drawn for this subject before and saved, so it loaded instantly. It is a normal layer: move, resize or recolour it like any other art.", "ok");
+    return;
+  }
+  var key = geminiKey();
+  if (!key) {
+    state.artKind = "failed"; state.artSubject = subject;
+    render();
+    note("The \u201C" + subject + "\u201D scene is outside the built-in library, so it has to be drawn \u2014 and drawing needs the shared Gemini key, which is not set. The art space has been left empty (no other scene was substituted). Set the key once in CraftGrid Studio, then run the prompt again.", "warn");
+    return;
+  }
+  state.artKind = "drawing"; state.artSubject = subject;
+  render();
+  var attempt = 0;
+  function tryOnce() {
+    attempt++;
+    note("Drawing your " + subject + " scene\u2026" + (attempt > 1 ? " (try " + attempt + " of 3)" : ""), "");
+    var instr = drawingInstruction(subject, opts.excludeDark);
+    if (attempt > 1) instr += "\n\nIMPORTANT: your previous reply was rejected. Follow EVERY rule exactly \u2014 only <path> elements with hex fills, every path closed with Z, no arcs, no strokes, no gradients, and reply with the SVG code only.";
+    return geminiText(key, instr, 25000).then(function (text) {
+      var v = validateDrawnSVG(text);
+      if (v) return v;
+      if (attempt < 3) return tryOnce();
+      return null;
+    });
+  }
+  tryOnce().then(function (v) {
+    if (state.artSubject !== subject) return; /* a newer prompt owns the page now */
+    if (v) {
+      state.drawnArt = { subject: subject, prims: v.prims, bg: v.bg };
+      state.artKind = "drawn";
+      var map = loadDrawnCache();
+      map[cacheKey] = { prims: v.prims, bg: v.bg };
+      saveDrawnCache(map);
+      render();
+      note("Done \u2014 the \u201C" + subject + "\u201D art was drawn for your exact words and placed as a normal layer: move, resize or recolour it like any other art. Dates are calculated by the app, so they stay exact.", "ok");
+    } else {
+      state.artKind = "failed";
+      render();
+      note("The \u201C" + subject + "\u201D scene could not be drawn \u2014 the drawing service returned art that failed validation three times. The art space has been left empty with a note on the page; no other scene was substituted. You can try the prompt again.", "warn");
+    }
+  }).catch(function (err) {
+    if (state.artSubject !== subject) return;
+    state.artKind = "failed";
+    render();
+    note("The \u201C" + subject + "\u201D scene could not be drawn \u2014 " + promptError(err) + " The art space has been left empty; no other scene was substituted.", "warn");
+  });
+}
+
 function calendarInstruction(userText) {
   var themeInfo = THEME_ORDER.map(function (k) {
     var T = THEMES[k];
@@ -2874,7 +3298,7 @@ function applyPromptParams(p) {
   var y = parseInt(p.year, 10);
   if (!isNaN(y) && y >= 1900 && y <= 2100) { state.year = y; applied.push("year"); }
   if (typeof p.theme === "string" && THEMES[p.theme]) {
-    if (p.theme !== state.theme) { state.theme = p.theme; state.accentIdx = 0; state.customPalette = null; }
+    if (p.theme !== state.theme) { state.theme = p.theme; state.accentIdx = 0; state.customPalette = null; state.artKind = "scene"; state.drawnArt = null; state.artSubject = ""; }
     applied.push("theme");
   }
   var hx1 = validHex(p.paletteHex);
@@ -2928,6 +3352,7 @@ if (refineGoBtn) refineGoBtn.addEventListener("click", function () {
   if (!text) { st.textContent = "Describe the change first — one aspect is enough, e.g. “accent #123abc”."; return; }
   var d = parsePrompt(text);
   applyDesign(d);
+  if (d.set.subject) startSubjectDraw(d.subject, { excludeDark: d.excludeDark }, function (msg) { st.textContent = msg; });
   var box = $("refineChips");
   box.innerHTML = "";
   d.chips.forEach(function (c) {
@@ -2954,9 +3379,13 @@ promptGo.addEventListener("click", function () {
      the current composition and changes only what it names.) */
   state.layout = { art: "top", titleAlign: "left" };
   state.calm = false;
+  /* A fresh prompt also clears any previously drawn subject art,
+     unless this prompt names a subject of its own. */
+  if (!d.set.subject) { state.artKind = "scene"; state.drawnArt = null; state.artSubject = ""; }
   applyDesign(d);
   renderChips(d, null);
   var nothingMatched = d.chips.length === 0;
+  if (d.set.subject) { startSubjectDraw(d.subject, { excludeDark: d.excludeDark }); return; }
   if (d.set.photo) handlePhotoPrompt(d, aiAssistCheck.checked);
   if (!aiAssistCheck.checked) {
     if (!d.set.photo) {
