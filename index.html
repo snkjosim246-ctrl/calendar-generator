@@ -220,7 +220,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .prompt-status{margin-top:10px;font-size:13.5px;min-height:1.2em}
   .prompt-status.ok{color:#7dd87d}
   .prompt-status.err{color:#ff9c9c}
+  .prompt-status.warn{color:#f2c14e}
   #promptKeyRow{margin-top:12px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .chips .chip{
+    background:var(--panel-2);border:1px solid var(--gold);color:var(--ink);
+    border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:600;white-space:nowrap;
+  }
+  .chips .chip.ai{border-color:#7db8d8;border-style:dashed}
+  .chips .chip .cdot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(255,255,255,.35)}
+  .prompt-unknown{margin-top:8px;font-size:12.5px;color:#f2c14e}
+  .ai-row{margin-top:12px;display:flex;align-items:flex-start;gap:9px;font-size:13.5px}
+  .ai-row[hidden]{display:none}
+  .ai-row input[type="checkbox"]{width:19px;height:19px;margin-top:1px;accent-color:var(--gold);flex:none}
+  .ai-row .hint{margin-top:2px}
   button:disabled{opacity:.55;cursor:wait}
 
   #selftest-output{
@@ -244,13 +257,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <h2>✨ Prompt — one prompt, the whole year set</h2>
     <label class="flabel" for="promptText">Describe the calendar set you want</label>
     <textarea id="promptText" rows="3" placeholder="e.g. A 2027 mountain calendar set called 'High Places', gold palette, week starts Monday"></textarea>
+    <div class="hint">No key needed: the app reads your words itself — year, month, theme, colours, background (dark / light / gradient) and font style are matched exactly, every time. Words it cannot match are listed honestly below the result.</div>
     <div class="prompt-row">
-      <button type="button" class="dl primary" id="promptGo">Generate the 12-month set</button>
+      <button type="button" class="dl primary" id="promptGo">Generate from prompt</button>
+    </div>
+    <div class="chips" id="promptChips" hidden></div>
+    <div class="prompt-unknown" id="promptUnknown" hidden></div>
+    <div class="ai-row" id="aiAssistRow" hidden>
+      <input type="checkbox" id="aiAssist" />
+      <label for="aiAssist">AI assist for mood phrases <span class="hint" style="display:block">Optional: Gemini suggests palette colours and a font for phrases the app cannot map itself (like “sunset beach vibe”). Its suggestions are checked and fitted into the design system before use, and labelled “AI” below. Dates are never taken from the AI.</span></label>
     </div>
     <div id="promptKeyRow" hidden>
-      <label class="flabel" for="promptKey">Your Gemini API key (stored only in this browser)</label>
+      <label class="flabel" for="promptKey">Your Gemini API key — only for the optional AI assist (stored only in this browser)</label>
       <input type="password" id="promptKey" placeholder="Paste your Gemini API key" autocomplete="off" />
-      <div class="hint">Get a free key at aistudio.google.com → “Get API key”. The key is kept in this browser and used only to call Google. The AI only picks the theme, palette and titles — every date is calculated by this app, so the calendar stays exact.</div>
+      <div class="hint">Get a free key at aistudio.google.com → “Get API key”. The key is kept in this browser and used only to call Google. Plain prompts work fully without it.</div>
     </div>
     <div class="prompt-status" id="promptStatus" role="status"></div>
   </section>
@@ -478,8 +498,21 @@ function ptsStr(pts) {
 
 /* ================= Fonts ================= */
 var FONTS = {
-  serif: { svg: "Georgia, 'Times New Roman', serif", ps: "Times-Roman", psBold: "Times-Bold", psItalic: "Times-Italic" },
-  sans:  { svg: "'Segoe UI', 'Helvetica Neue', Arial, sans-serif", ps: "Helvetica", psBold: "Helvetica-Bold", psItalic: "Helvetica-Oblique" }
+  serif:   { svg: "Georgia, 'Times New Roman', serif", ps: "Times-Roman", psBold: "Times-Bold", psItalic: "Times-Italic" },
+  sans:    { svg: "'Segoe UI', 'Helvetica Neue', Arial, sans-serif", ps: "Helvetica", psBold: "Helvetica-Bold", psItalic: "Helvetica-Oblique" },
+  elegant: { svg: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif", ps: "Times-Roman", psBold: "Times-Bold", psItalic: "Times-Italic" },
+  classic: { svg: "'Times New Roman', Times, serif", ps: "Times-Roman", psBold: "Times-Bold", psItalic: "Times-Italic" },
+  display: { svg: "'Arial Black', 'Archivo Black', 'Helvetica Neue', Arial, sans-serif", ps: "Helvetica-Bold", psBold: "Helvetica-Bold", psItalic: "Helvetica-BoldOblique" },
+  script:  { svg: "'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive", ps: "ZapfChancery-MediumItalic", psBold: "ZapfChancery-MediumItalic", psItalic: "ZapfChancery-MediumItalic" }
+};
+/* Prompt-selectable font styles: title/body pairing per style. */
+var FONT_PAIRS = {
+  serif:   { title: "serif",   body: "sans",    label: "Serif" },
+  elegant: { title: "elegant", body: "serif",   label: "Elegant serif" },
+  classic: { title: "classic", body: "classic", label: "Classic" },
+  modern:  { title: "sans",    body: "sans",    label: "Modern sans" },
+  display: { title: "display", body: "sans",    label: "Bold display" },
+  script:  { title: "script",  body: "serif",   label: "Handwritten script" }
 };
 
 /* ================= Design themes =================
@@ -600,10 +633,19 @@ var state = {
   accentIdx: 0,
   setTitle: "",
   setSubtitle: "",
-  sizeId: "a4p"
+  sizeId: "a4p",
+  fontStyle: null,        // prompt-chosen font style key (FONT_PAIRS) or null = theme default
+  customPalette: null,    // prompt/AI-chosen {name, accent, accent2} or null = theme palette
+  darkMode: false,        // prompt "dark background"
+  bgGradient: false       // prompt "gradient background"
 };
 function theme() { return THEMES[state.theme]; }
-function palette() { return theme().palettes[state.accentIdx]; }
+function palette() { return state.customPalette || theme().palettes[state.accentIdx]; }
+function pageColors() {
+  var T = theme();
+  if (state.darkMode) return { paper: "#22262e", ink: "#ece9e2", muted: "#9aa1ab", line: "#3c434e" };
+  return { paper: T.paper, ink: T.ink, muted: T.muted, line: T.line };
+}
 function seasonOf(m0) { return SEASON_OF_MONTH[m0]; }
 function pngSize() {
   for (var i = 0; i < PNG_SIZES.length; i++) if (PNG_SIZES[i].id === state.sizeId) return PNG_SIZES[i];
@@ -724,11 +766,11 @@ function sceneGeometric(m0, S, P, rand) {
   return prims;
 }
 
-function sceneMinimal(m0, S, P, rand) {
+function sceneMinimal(m0, S, P, rand, env) {
   var prims = [
     { t: "circle", cx: 952, cy: 296, r: 168, stroke: S.mark, sw: 3 },
     { t: "circle", cx: 952, cy: 296, r: 10, fill: P.accent },
-    { t: "line", x1: MX, y1: BAND_H, x2: PW - MX, y2: BAND_H, stroke: theme().line, sw: 2 }
+    { t: "line", x1: MX, y1: BAND_H, x2: PW - MX, y2: BAND_H, stroke: (env && env.line) || theme().line, sw: 2 }
   ];
   var season = seasonOf(m0), gx = 238, gy = 296;
   if (season === "winter") {
@@ -763,20 +805,28 @@ function bandColors(T, S) {
   if (state.theme === "mountains" || state.theme === "ocean") return [S.sky[0], state.theme === "mountains" ? S.near : S.waves[3]];
   if (state.theme === "geometric") return [S.bg, S.bg];
   if (state.theme === "botanical") return [S.bg[0], S.bg[1]];
-  return [T.paper, T.paper];
+  var pc = pageColors();
+  return [pc.paper, pc.paper];
 }
 
 function buildPagePrims(m0) {
   var T = theme(), P = palette(), S = T.seasons[seasonOf(m0)];
+  var C = pageColors();
   var rand = mulberry(pageSeed(m0));
-  var prims = [{ t: "rect", x: 0, y: 0, w: PW, h: PH, fill: T.paper }];
-  prims = prims.concat(SCENES[state.theme](m0, S, P, rand));
+  var basePrim = state.bgGradient
+    ? { t: "rect", x: 0, y: 0, w: PW, h: PH, grad: [[0, shade(C.paper, state.darkMode ? 9 : 5)], [1, shade(C.paper, state.darkMode ? -13 : -8)]] }
+    : { t: "rect", x: 0, y: 0, w: PW, h: PH, fill: C.paper };
+  var prims = [basePrim];
+  prims = prims.concat(SCENES[state.theme](m0, S, P, rand, { line: C.line }));
 
   var bc = bandColors(T, S);
   var lightBand = (state.theme === "botanical" || state.theme === "minimal");
   var topCol = lightBand ? T.onScene : textOn(bc[0]);
   var botCol = lightBand ? T.onScene : textOn(bc[1]);
-  var titleFont = T.titleFont, bodyFont = T.bodyFont;
+  if (state.darkMode && state.theme === "minimal") { topCol = C.ink; botCol = C.ink; }
+  var pair = state.fontStyle ? FONT_PAIRS[state.fontStyle] : null;
+  var titleFont = pair ? pair.title : T.titleFont;
+  var bodyFont = pair ? pair.body : T.bodyFont;
 
   // Header text block
   if (state.setTitle) {
@@ -784,7 +834,7 @@ function buildPagePrims(m0) {
   }
   prims.push({ t: "text", x: PW - MX, y: 84, str: (SEASON_LABEL[seasonOf(m0)] + " · " + state.year).toUpperCase(), size: 23, font: bodyFont, weight: 600, fill: blend(topCol, bc[0], 0.30), anchor: "end" });
   if (state.setSubtitle) {
-    prims.push({ t: "text", x: MX, y: 126, str: state.setSubtitle, size: 29, font: titleFont, weight: 400, italic: titleFont === "serif", fill: blend(topCol, bc[0], 0.18), anchor: "start" });
+    prims.push({ t: "text", x: MX, y: 126, str: state.setSubtitle, size: 29, font: titleFont, weight: 400, italic: (titleFont === "serif" || titleFont === "elegant" || titleFont === "classic" || titleFont === "script"), fill: blend(topCol, bc[0], 0.18), anchor: "start" });
   }
   prims.push({ t: "rect", x: MX, y: 446, w: 118, h: 9, fill: P.accent });
   prims.push({ t: "text", x: MX, y: 550, str: MONTHS[m0], size: 106, font: titleFont, weight: 700, fill: botCol, anchor: "start" });
@@ -799,13 +849,13 @@ function buildPagePrims(m0) {
   for (i = 0; i < 7; i++) {
     dow = (state.weekStart + i) % 7;
     var weekend = (dow === 0 || dow === 6);
-    prims.push({ t: "text", x: MX + cellW * (i + 0.5), y: GRID_TOP + 38, str: DOW_SHORT[dow], size: 29, font: bodyFont, weight: 700, fill: weekend ? P.accent : T.muted, anchor: "middle" });
+    prims.push({ t: "text", x: MX + cellW * (i + 0.5), y: GRID_TOP + 38, str: DOW_SHORT[dow], size: 29, font: bodyFont, weight: 700, fill: weekend ? P.accent : C.muted, anchor: "middle" });
   }
   prims.push({ t: "line", x1: MX, y1: GRID_TOP + DOW_H, x2: PW - MX, y2: GRID_TOP + DOW_H, stroke: P.accent, sw: 3 });
   if (state.theme !== "minimal") {
     for (i = 1; i < rows; i++) {
       var ly = GRID_TOP + DOW_H + cellH * i;
-      prims.push({ t: "line", x1: MX, y1: Math.round(ly), x2: PW - MX, y2: Math.round(ly), stroke: T.line, sw: 1 });
+      prims.push({ t: "line", x1: MX, y1: Math.round(ly), x2: PW - MX, y2: Math.round(ly), stroke: C.line, sw: 1 });
     }
   }
   var daySize = Math.round(cellH * 0.37);
@@ -819,7 +869,7 @@ function buildPagePrims(m0) {
       x: MX + cellW * ((i % 7) + 0.5),
       y: GRID_TOP + DOW_H + cellH * Math.floor(i / 7) + cellH * 0.64,
       str: String(d), size: daySize, font: bodyFont, weight: we ? 700 : 500,
-      fill: we ? P.accent : T.ink, anchor: "middle"
+      fill: we ? P.accent : C.ink, anchor: "middle"
     });
   }
 
@@ -827,7 +877,7 @@ function buildPagePrims(m0) {
   prims.push({ t: "circle", cx: PW / 2 - 26, cy: 1658, r: 4.5, fill: P.accent2 });
   prims.push({ t: "circle", cx: PW / 2, cy: 1658, r: 4.5, fill: P.accent });
   prims.push({ t: "circle", cx: PW / 2 + 26, cy: 1658, r: 4.5, fill: P.accent2 });
-  prims.push({ t: "text", x: PW / 2, y: FOOT_Y, str: (state.setTitle || T.name) + "  ·  " + MONTHS[m0] + " " + state.year, size: 23, font: bodyFont, weight: 400, fill: T.muted, anchor: "middle" });
+  prims.push({ t: "text", x: PW / 2, y: FOOT_Y, str: (state.setTitle || T.name) + "  ·  " + MONTHS[m0] + " " + state.year, size: 23, font: bodyFont, weight: 400, fill: C.muted, anchor: "middle" });
   return prims;
 }
 
@@ -1060,7 +1110,7 @@ THEME_ORDER.forEach(function (key) {
                 '<span class="ssub">' + T.sub + '</span>' +
                 '<span class="strip"><i style="background:' + T.paper + ';border:1px solid #3a4353"></i>' + strip + '</span>';
   b.addEventListener("click", function () {
-    state.theme = key; state.accentIdx = 0;
+    state.theme = key; state.accentIdx = 0; state.customPalette = null;
     refreshStyleButtons(); buildSwatches(); render();
   });
   styleGrid.appendChild(b);
@@ -1082,13 +1132,14 @@ function buildSwatches() {
     b.type = "button"; b.className = "swatch";
     b.style.background = p.accent;
     b.title = p.name; b.setAttribute("aria-label", "Palette " + p.name);
-    b.setAttribute("aria-pressed", i === state.accentIdx ? "true" : "false");
+    b.setAttribute("aria-pressed", !state.customPalette && i === state.accentIdx ? "true" : "false");
     b.addEventListener("click", function () {
-      state.accentIdx = i; buildSwatches(); render();
+      state.accentIdx = i; state.customPalette = null; buildSwatches(); render();
     });
     swatchBox.appendChild(b);
   });
-  accentName.textContent = T.palettes[state.accentIdx].name + " — accent " + T.palettes[state.accentIdx].accent.toUpperCase();
+  var P = palette();
+  accentName.textContent = P.name + " — accent " + P.accent.toUpperCase() + (state.customPalette ? " (from prompt)" : "");
 }
 
 /* ================= Render ================= */
@@ -1119,6 +1170,8 @@ function render() {
     stageTitle.textContent = MONTHS[state.month] + " " + state.year;
   }
   stageSub.textContent = T.name + " theme · " + P.name + " palette · " +
+    (state.fontStyle ? FONT_PAIRS[state.fontStyle].label + " font · " : "") +
+    (state.darkMode ? "Dark background · " : "") + (state.bgGradient ? "Gradient background · " : "") +
     SEASON_LABEL[seasonOf(state.month)] + " page shown · PNG " + sz.w + " × " + sz.h + " px";
   sizeInfo.textContent = "PNG/JPG renders are made from the vector page at " + sz.w + " × " + sz.h + " px.";
   updateMetadata();
@@ -1255,14 +1308,24 @@ segWire($("weekSun"), $("weekMon"),
   function () { state.weekStart = 0; render(); },
   function () { state.weekStart = 1; render(); });
 
-/* ================= Prompt mode (Gemini) =================
-   The AI returns SETTINGS ONLY as JSON: {year, theme, palette, title,
-   subtitle, weekStart}. It never supplies dates — every grid is
-   computed by buildGrid(), so accuracy is guaranteed by the app. */
+/* ================= Prompt design system =================
+   Layer 1 — LOCAL PARSER (primary): deterministic word matching, no
+   key, no network. The same prompt always yields the same design:
+   year, month, theme, palette/colours, background and font are read
+   from the user's own words.
+   Layer 2 — AI ASSIST (optional, Gemini key required): for mood
+   phrases the parser cannot map, Gemini may SUGGEST palette hexes,
+   a theme or a font style. Suggestions are validated and clamped
+   into this design system, only fill fields the parser left unset,
+   and are labelled "AI" in the UI.
+   NEITHER layer ever supplies dates — every grid is computed by
+   buildGrid(), so accuracy is guaranteed by the app. */
 var GEMINI_MODEL = "gemini-3.1-flash-lite";
 var promptText = $("promptText"), promptGo = $("promptGo"),
     promptStatus = $("promptStatus"), promptKeyRow = $("promptKeyRow"),
-    promptKeyInput = $("promptKey");
+    promptKeyInput = $("promptKey"), promptChips = $("promptChips"),
+    promptUnknown = $("promptUnknown"), aiAssistRow = $("aiAssistRow"),
+    aiAssistCheck = $("aiAssist");
 
 function geminiKey() {
   var k = null;
@@ -1276,6 +1339,7 @@ function geminiKey() {
 function refreshKeyRow() {
   var has = !!geminiKey();
   promptKeyRow.hidden = has;
+  aiAssistRow.hidden = !has;   // AI assist exists only when a key is present
   return has;
 }
 function saveTypedKey() {
@@ -1290,6 +1354,265 @@ function setPromptStatus(msg, kind) {
   promptStatus.textContent = msg;
   promptStatus.className = "prompt-status" + (kind ? " " + kind : "");
 }
+/* ================= Layer 1: the local prompt parser ================= */
+var COLOUR_WORDS = {
+  red: "#c23b2e", crimson: "#a62639", scarlet: "#d43d2a", burgundy: "#6e2434", maroon: "#7a2e35",
+  orange: "#e8862e", coral: "#e06a4f", peach: "#eaa27c", amber: "#d9932c", gold: "#c9922e", golden: "#c9922e",
+  yellow: "#d9a441", cream: "#d9c9a3", beige: "#c8a97e", brown: "#8a5a33", coffee: "#6e4a2f", copper: "#b0703f",
+  lime: "#8aa832", olive: "#7d8446", green: "#2e7d46", emerald: "#149a6c", mint: "#7fc8a9", teal: "#1d7a8c",
+  turquoise: "#17a2a8", aqua: "#2ea8b8", blue: "#2e6da4", navy: "#2c4a7c", sky: "#4f9ec4", royal: "#2743a6",
+  indigo: "#3d4e8c", purple: "#6d4fa1", violet: "#7d6bb5", lavender: "#8f7fc0", lilac: "#a58fc9",
+  pink: "#d96a92", rose: "#c4506e", magenta: "#b83a7d", plum: "#7d4462", berry: "#a83272",
+  silver: "#9aa3ad", grey: "#6b7280", gray: "#6b7280", charcoal: "#3c4148", black: "#2b2b28", white: "#e8e6df",
+  sand: "#cbb27f"
+};
+var COLOUR_ALT = Object.keys(COLOUR_WORDS).sort(function (a, b) { return b.length - a.length; }).join("|");
+var MONTH_ABBR = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+var STOPWORDS = {};
+("a an the and or of for with in on at to me my i we you it its is are be please make makes made create creating build generate " +
+ "design designed style styled theme themed background backgrounds bg font fonts text colour color colours colors palette year years " +
+ "month months page pages calendar calendars set sets full all whole entire week weeks day days start starts starting begin begins first " +
+ "vibe vibes look looking feel feeling mood moody type kind one two three per each every from that this these those called named titled " +
+ "title subtitle tagline slogan use using used only just very really give show print printable wall desk planner organizer schedule monthly " +
+ "next current gradient dark light deep pale pastel bright vivid monday sunday tuesday wednesday thursday friday saturday mon sun " +
+ "january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec " +
+ "mountain mountains alpine peak peaks hill hills ocean sea beach wave waves coastal seaside nautical botanical floral flower flowers " +
+ "garden leaves leaf bloom blooms plant plants flora geometric bauhaus abstract shape shapes minimal minimalist zen clean simple plain " +
+ "serif sans elegant luxury luxurious playfair bold display strong heavy chunky classic traditional vintage timeless retro modern " +
+ "contemporary handwritten handwriting script calligraphy").split(" ").forEach(function (w) { STOPWORDS[w] = 1; });
+Object.keys(COLOUR_WORDS).forEach(function (w) { STOPWORDS[w] = 1; });
+
+function capWord(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+/* parsePrompt(raw) -> design object:
+   { set:{...flags}, year, month, fullYear, weekStart, theme, paletteIdx,
+     custom:{name,accent,accent2}, fontStyle, darkMode, bgGradient,
+     title, subtitle, chips:[{label,hex?}], unknown:[words] } */
+function parsePrompt(raw) {
+  var original = String(raw || "");
+  var work = " " + original.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"') + " ";
+  var d = { set: {}, chips: [], unknown: [] };
+  function take(re) {
+    var m = work.match(re);
+    if (m) { work = work.replace(m[0], " "); return m; }
+    return null;
+  }
+  var m, i, k;
+
+  /* --- explicit hex colour --- */
+  m = take(new RegExp("#([0-9a-f]{6}|[0-9a-f]{3})\\b"));
+  if (m) {
+    var hx = m[1];
+    if (hx.length === 3) hx = hx.charAt(0) + hx.charAt(0) + hx.charAt(1) + hx.charAt(1) + hx.charAt(2) + hx.charAt(2);
+    d.custom = { name: "Custom #" + hx.toUpperCase(), accent: "#" + hx, accent2: shade("#" + hx, -38) };
+    d.set.colour = true; d.colourChip = { label: "Colour · #" + hx.toUpperCase(), hex: "#" + hx };
+  }
+
+  /* --- quoted title / subtitle (context word before the quote decides) --- */
+  var quoteRe = /"([^"]{2,60})"|'([^']{2,60})'/g, qm, qCount = 0;
+  while ((qm = quoteRe.exec(original)) !== null) {
+    var val = (qm[1] || qm[2] || "").trim();
+    if (!val) continue;
+    var before = original.slice(Math.max(0, qm.index - 14), qm.index).toLowerCase();
+    var isSub = /subtitle|tagline|slogan/.test(before);
+    if (isSub && !d.set.subtitle) { d.subtitle = val.slice(0, 80); d.set.subtitle = true; }
+    else if (!d.set.title) { d.title = val.slice(0, 60); d.set.title = true; }
+    else if (!d.set.subtitle) { d.subtitle = val.slice(0, 80); d.set.subtitle = true; }
+    work = work.replace(qm[0].toLowerCase(), " ");
+    qCount++;
+    if (qCount >= 3) break;
+  }
+  /* --- "called X" without quotes --- */
+  if (!d.set.title) {
+    var cm = original.match(/(?:called|named|titled)\s+([^,.;:]+)/i);
+    if (cm) {
+      var ct = cm[1].replace(/\s+(calendar|set|calendar set|theme|style)\s*$/i, "").trim();
+      if (ct.length >= 2 && ct.length <= 60 && !/^(it|this|that)\b/i.test(ct)) {
+        d.title = ct; d.set.title = true;
+        work = work.replace(ct.toLowerCase(), " ");
+      }
+    }
+  }
+
+  /* --- full palette names (they also pick their theme) --- */
+  var palFound = false;
+  for (i = 0; i < THEME_ORDER.length && !palFound; i++) {
+    var Tk = THEMES[THEME_ORDER[i]];
+    for (var j = 0; j < Tk.palettes.length; j++) {
+      var pn = Tk.palettes[j].name.toLowerCase();
+      var at = work.indexOf(pn);
+      if (at !== -1) {
+        d.theme = THEME_ORDER[i]; d.set.theme = true;
+        d.paletteIdx = j; d.set.palette = true;
+        work = work.slice(0, at) + " " + work.slice(at + pn.length);
+        palFound = true; break;
+      }
+    }
+  }
+
+  /* --- year --- */
+  var nowY = new Date().getFullYear();
+  if (take(/\bnext\s+year\b/)) { d.year = nowY + 1; d.set.year = true; d.nextYear = true; }
+  else if (take(/\b(this|current)\s+year\b/)) { d.year = nowY; d.set.year = true; }
+  else { m = take(/\b(19\d{2}|20\d{2}|2100)\b/); if (m) { d.year = parseInt(m[1], 10); d.set.year = true; } }
+
+  /* --- full year / single month --- */
+  if (take(/\b(full\s+year|all\s+months|whole\s+year|entire\s+year|12\s+months|twelve\s+months|full\s+set|year\s+set)\b/)) {
+    d.fullYear = true; d.set.view = true;
+  }
+  for (i = 0; i < 12; i++) {
+    if (take(new RegExp("\\b(" + MONTHS_L[i] + "|" + MONTH_ABBR[i] + (i === 8 ? "|sept" : "") + ")\\b"))) {
+      d.month = i; d.set.month = true; break;
+    }
+  }
+
+  /* --- week start --- */
+  if (take(/\bmonday\b/)) { d.weekStart = 1; d.set.weekStart = true; }
+  else if (take(/\bsunday\b/)) { d.weekStart = 0; d.set.weekStart = true; }
+
+  /* --- theme words (earliest mention wins) --- */
+  if (!d.set.theme) {
+    var themeRes = [
+      ["mountains", /\bmountains?\b|\balpine\b|\bpeaks?\b|\bhills?\b/],
+      ["ocean", /\bocean\b|\bsea\b|\bbeach\b|\bwaves?\b|\bcoastal\b|\bseaside\b|\bnautical\b/],
+      ["botanical", /\bbotanical\b|\bfloral\b|\bflowers?\b|\bgarden\b|\bleaves\b|\bblooms?\b|\bplants?\b|\bflora\b/],
+      ["geometric", /\bgeometric\b|\bbauhaus\b|\babstract\b|\bshapes?\b/],
+      ["minimal", /\bminimal(?:ist)?\b|\bzen\b|\bclean\b|\bsimple\b|\bplain\b/]
+    ];
+    var bestTheme = null, bestAt = Infinity;
+    themeRes.forEach(function (pair) {
+      var mm = work.match(pair[1]);
+      if (mm && mm.index < bestAt) { bestAt = mm.index; bestTheme = pair[0]; }
+    });
+    if (bestTheme) { d.theme = bestTheme; d.set.theme = true; take(themeRes.filter(function (p) { return p[0] === bestTheme; })[0][1]); }
+  }
+
+  /* --- font style words (earliest mention wins) --- */
+  var fontRes = [
+    ["script", /\bhandwritten\b|\bhandwriting\b|\bscript\b|\bcalligraphy\b/],
+    ["elegant", /\belegant\b|\bluxury\b|\bluxurious\b|\bplayfair\b/],
+    ["display", /\bbold\b|\bdisplay\b|\bstrong\b|\bheavy\b|\bchunky\b/],
+    ["classic", /\bclassic\b|\btraditional\b|\bvintage\b|\btimeless\b|\bretro\b/],
+    ["modern", /\bmodern\b|\bsans(?:\s*-?\s*serif)?\b|\bcontemporary\b/],
+    ["serif", /\bserif\b/]
+  ];
+  var bestFont = null, bestFontAt = Infinity;
+  fontRes.forEach(function (pair) {
+    var mm = work.match(pair[1]);
+    if (mm && mm.index < bestFontAt) { bestFontAt = mm.index; bestFont = pair[0]; }
+  });
+  if (bestFont) { d.fontStyle = bestFont; d.set.fontStyle = true; take(fontRes.filter(function (p) { return p[0] === bestFont; })[0][1]); }
+
+  /* --- "<colour> background" --- */
+  m = take(new RegExp("\\b(" + COLOUR_ALT + ")\\s+(background|bg)\\b"));
+  if (m) {
+    var bgWord = m[1];
+    if (bgWord === "black" || bgWord === "charcoal" || bgWord === "grey" || bgWord === "gray" || bgWord === "navy") {
+      d.darkMode = true; d.set.darkMode = true;
+    } else if (bgWord === "white" || bgWord === "cream" || bgWord === "beige" || bgWord === "sand") {
+      d.darkMode = false; d.set.darkMode = true;
+    } else if (!d.set.colour && !d.set.palette) {
+      d.custom = { name: capWord(bgWord), accent: COLOUR_WORDS[bgWord], accent2: shade(COLOUR_WORDS[bgWord], -38) };
+      d.set.colour = true; d.colourChip = { label: "Colour · " + capWord(bgWord) + " " + COLOUR_WORDS[bgWord].toUpperCase(), hex: COLOUR_WORDS[bgWord] };
+    }
+  }
+
+  /* --- colour word -> palette of the effective theme, else custom palette --- */
+  if (!d.set.colour && !d.set.palette) {
+    m = take(new RegExp("\\b(dark|deep|light|pale|pastel|bright|vivid)\\s+(" + COLOUR_ALT + ")\\b")) ||
+        take(new RegExp("\\b(" + COLOUR_ALT + ")\\b"));
+    if (m) {
+      var mod = m[2] ? m[1] : null, word = m[2] || m[1];
+      var hex = COLOUR_WORDS[word];
+      if (mod === "dark" || mod === "deep") hex = shade(hex, -30);
+      if (mod === "light" || mod === "pale" || mod === "pastel") hex = shade(hex, 32);
+      var effTheme = d.set.theme ? d.theme : state.theme;
+      var pals = THEMES[effTheme].palettes, palIdx = -1;
+      for (i = 0; i < pals.length; i++) {
+        var words = pals[i].name.toLowerCase().split(/[^a-z]+/);
+        if (words.indexOf(word) !== -1) { palIdx = i; break; }
+      }
+      if (palIdx !== -1 && !mod) {
+        d.paletteIdx = palIdx; d.set.palette = true;
+      } else {
+        var cname = (mod ? capWord(mod) + " " : "") + capWord(word);
+        d.custom = { name: cname, accent: hex, accent2: shade(hex, -38) };
+        d.set.colour = true;
+        d.colourChip = { label: "Colour · " + cname + " " + hex.toUpperCase(), hex: hex };
+      }
+    }
+  }
+
+  /* --- dark / light / gradient background --- */
+  if (!d.set.darkMode) {
+    if (take(/\bdark\b/)) { d.darkMode = true; d.set.darkMode = true; }
+    else if (take(/\blight\b/)) { d.darkMode = false; d.set.darkMode = true; }
+  }
+  if (take(/\bgradient\b/)) { d.bgGradient = true; d.set.bgGradient = true; }
+
+  /* --- chips, in a fixed reading order --- */
+  if (d.set.year) d.chips.push({ label: d.nextYear ? "Next year · " + d.year : String(d.year) });
+  if (d.fullYear) d.chips.push({ label: "Full year · 12 pages" });
+  else if (d.set.month) d.chips.push({ label: MONTHS[d.month] + " only" });
+  if (d.set.theme) d.chips.push({ label: THEMES[d.theme].name });
+  if (d.set.palette) d.chips.push({ label: "Palette · " + THEMES[d.theme || state.theme].palettes[d.paletteIdx].name });
+  else if (d.colourChip) d.chips.push(d.colourChip);
+  if (d.set.fontStyle) d.chips.push({ label: "Font · " + FONT_PAIRS[d.fontStyle].label });
+  if (d.set.weekStart) d.chips.push({ label: "Week starts " + (d.weekStart === 1 ? "Monday" : "Sunday") });
+  if (d.set.darkMode) d.chips.push({ label: d.darkMode ? "Dark background" : "Light background" });
+  if (d.set.bgGradient) d.chips.push({ label: "Gradient background" });
+  if (d.set.title) d.chips.push({ label: "Title · “" + d.title + "”" });
+  if (d.set.subtitle) d.chips.push({ label: "Subtitle · “" + d.subtitle + "”" });
+
+  /* --- words we could not map (listed honestly, never silently dropped) --- */
+  var seen = {}, toks = work.match(/[a-z]+/g) || [];
+  toks.forEach(function (t) {
+    if (!STOPWORDS[t] && !seen[t]) { seen[t] = 1; if (d.unknown.length < 8) d.unknown.push(t); }
+  });
+  return d;
+}
+
+function applyDesign(d) {
+  if (d.set.year) state.year = d.year;
+  if (d.set.theme) { state.theme = d.theme; state.accentIdx = 0; state.customPalette = null; }
+  if (d.set.palette) { state.accentIdx = d.paletteIdx; state.customPalette = null; }
+  if (d.set.colour) state.customPalette = d.custom;
+  if (d.set.fontStyle) state.fontStyle = d.fontStyle;
+  if (d.set.darkMode) state.darkMode = d.darkMode;
+  if (d.set.bgGradient) state.bgGradient = true;
+  if (d.set.month) state.month = d.month;
+  if (d.fullYear) state.view = "set";
+  else if (d.set.month) state.view = "single";
+  if (d.set.weekStart) state.weekStart = d.weekStart;
+  if (d.set.title) state.setTitle = d.title;
+  if (d.set.subtitle) state.setSubtitle = d.subtitle;
+  syncControlsFromState();
+  render();
+}
+
+function renderChips(d, aiChips) {
+  var all = (d ? d.chips : []).concat(aiChips || []);
+  promptChips.innerHTML = "";
+  all.forEach(function (c) {
+    var s = document.createElement("span");
+    s.className = "chip" + (c.ai ? " ai" : "");
+    if (c.hex) {
+      var dot = document.createElement("span");
+      dot.className = "cdot"; dot.style.background = c.hex;
+      s.appendChild(dot);
+    }
+    s.appendChild(document.createTextNode(c.label));
+    promptChips.appendChild(s);
+  });
+  promptChips.hidden = all.length === 0;
+  if (d && d.unknown.length) {
+    promptUnknown.textContent = "Not understood: " + d.unknown.join(", ") + " — those words were ignored. Try theme, colour, font or background words instead.";
+    promptUnknown.hidden = false;
+  } else {
+    promptUnknown.hidden = true;
+  }
+}
+
 function extractJSON(text) {
   if (!text) return null;
   var t = String(text).replace(/```(?:json)?/gi, "").trim();
@@ -1350,9 +1673,9 @@ function calendarInstruction(userText) {
            T.palettes.map(function (p) { return p.name; }).join(", ") + ")";
   }).join("; ");
   return "You design a 12-month calendar SET for a generator app. From the user's description, reply with ONLY a JSON object with these fields:\n" +
-    "{\"year\": integer 1900-2100, \"theme\": one of mountains|ocean|botanical|geometric|minimal, \"palette\": the palette NAME from that theme's palette list, \"title\": a short set title (may be empty string), \"subtitle\": a short set subtitle (may be empty string), \"weekStart\": \"sunday\" or \"monday\"}\n" +
+    "{\"year\": integer 1900-2100, \"theme\": one of mountains|ocean|botanical|geometric|minimal, \"palette\": the palette NAME from that theme's palette list, \"paletteHex\": a \"#rrggbb\" accent colour OR null, \"paletteHex2\": a darker \"#rrggbb\" companion colour OR null, \"fontStyle\": one of serif|elegant|classic|modern|display|script OR null, \"title\": a short set title (may be empty string), \"subtitle\": a short set subtitle (may be empty string), \"weekStart\": \"sunday\" or \"monday\"}\n" +
     "Themes and palettes: " + themeInfo + ".\n" +
-    "Rules: pick the theme and palette that best match the description (match palette by colour meaning, e.g. \"gold\" -> the palette named Alpine Gold or Marigold in that theme). The output is ALWAYS the full 12-month set for the year. If no year is given, use 2027. Use the user's own words for title/subtitle when they give a name or tagline; otherwise invent a fitting short title. Never output dates or day numbers — the app computes the calendar itself.\n" +
+    "Rules: pick the theme and palette that best match the description (match palette by colour meaning, e.g. \"gold\" -> the palette named Alpine Gold or Marigold in that theme). Use paletteHex/paletteHex2 ONLY when a specific colour mood is described that no named palette matches (e.g. a sunset gradient of coral and teal); otherwise set them to null. Pick fontStyle by mood: elegant for luxury or romantic, script for playful or handmade, display for bold and energetic, modern for clean and techy, classic for traditional, serif otherwise; null if the mood gives no font signal. The output is ALWAYS the full 12-month set for the year. If no year is given, use 2027. Use the user's own words for title/subtitle when they give a name or tagline; otherwise invent a fitting short title. Never output dates or day numbers — the app computes the calendar itself.\n" +
     "User description: " + userText;
 }
 function syncControlsFromState() {
@@ -1367,31 +1690,70 @@ function syncControlsFromState() {
   refreshStyleButtons();
   buildSwatches();
 }
+function validHex(v) {
+  if (typeof v !== "string") return null;
+  var t = v.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(t)) return t;
+  if (/^[0-9a-f]{6}$/.test(t)) return "#" + t;
+  return null;
+}
 function applyPromptParams(p) {
   if (!p || typeof p !== "object") throw new Error("BADRESPONSE");
+  var applied = [];
   var y = parseInt(p.year, 10);
-  if (!isNaN(y) && y >= 1900 && y <= 2100) state.year = y;
+  if (!isNaN(y) && y >= 1900 && y <= 2100) { state.year = y; applied.push("year"); }
   if (typeof p.theme === "string" && THEMES[p.theme]) {
-    if (p.theme !== state.theme) { state.theme = p.theme; state.accentIdx = 0; }
+    if (p.theme !== state.theme) { state.theme = p.theme; state.accentIdx = 0; state.customPalette = null; }
+    applied.push("theme");
   }
   if (typeof p.palette === "string" && p.palette) {
     var pals = theme().palettes, want = p.palette.trim().toLowerCase();
     for (var i = 0; i < pals.length; i++) {
-      if (pals[i].name.toLowerCase() === want || pals[i].hex && pals[i].hex.toLowerCase() === want) { state.accentIdx = i; break; }
+      if (pals[i].name.toLowerCase() === want || pals[i].hex && pals[i].hex.toLowerCase() === want) { state.accentIdx = i; state.customPalette = null; applied.push("palette"); break; }
     }
   }
-  if (typeof p.title === "string") state.setTitle = p.title.slice(0, 60);
-  if (typeof p.subtitle === "string") state.setSubtitle = p.subtitle.slice(0, 80);
+  var hx1 = validHex(p.paletteHex);
+  if (hx1) {
+    var hx2 = validHex(p.paletteHex2) || shade(hx1, -38);
+    state.customPalette = { name: "AI palette " + hx1.toUpperCase(), accent: hx1, accent2: hx2 };
+    applied.push("palette colours");
+  }
+  if (typeof p.fontStyle === "string" && FONT_PAIRS[p.fontStyle]) {
+    state.fontStyle = p.fontStyle;
+    applied.push("font");
+  }
+  if (typeof p.title === "string" && p.title) { state.setTitle = p.title.slice(0, 60); applied.push("title"); }
+  if (typeof p.subtitle === "string" && p.subtitle) { state.setSubtitle = p.subtitle.slice(0, 80); applied.push("subtitle"); }
   if (typeof p.weekStart === "string") {
     var ws = p.weekStart.trim().toLowerCase();
-    if (ws.indexOf("mon") === 0) state.weekStart = 1;
-    else if (ws.indexOf("sun") === 0) state.weekStart = 0;
+    if (ws.indexOf("mon") === 0) { state.weekStart = 1; applied.push("week start"); }
+    else if (ws.indexOf("sun") === 0) { state.weekStart = 0; applied.push("week start"); }
   } else if (p.weekStart === 1 || p.weekStart === 0) {
-    state.weekStart = p.weekStart;
+    state.weekStart = p.weekStart; applied.push("week start");
   }
   state.view = "set";
   syncControlsFromState();
   render();
+  return applied;
+}
+/* AI assist merge: apply ONLY the fields the local parser left unset,
+   so the user's own words always win over the model's suggestions. */
+function applyAIAssist(p, alreadySet) {
+  if (!p || typeof p !== "object") throw new Error("BADRESPONSE");
+  var f = {}, keepView = state.view, keepMonth = state.month;
+  if (!alreadySet.year && p.year != null) f.year = p.year;
+  if (!alreadySet.theme && p.theme) f.theme = p.theme;
+  if (!alreadySet.palette && !alreadySet.colour) {
+    if (p.palette) f.palette = p.palette;
+    if (p.paletteHex) { f.paletteHex = p.paletteHex; if (p.paletteHex2) f.paletteHex2 = p.paletteHex2; }
+  }
+  if (!alreadySet.fontStyle && p.fontStyle) f.fontStyle = p.fontStyle;
+  if (!alreadySet.title && p.title) f.title = p.title;
+  if (!alreadySet.subtitle && p.subtitle) f.subtitle = p.subtitle;
+  if (!alreadySet.weekStart && p.weekStart != null) f.weekStart = p.weekStart;
+  var applied = applyPromptParams(f);
+  if (alreadySet.month || alreadySet.view) { state.view = keepView; state.month = keepMonth; syncControlsFromState(); render(); }
+  return applied;
 }
 
 promptGo.addEventListener("click", function () {
@@ -1400,21 +1762,47 @@ promptGo.addEventListener("click", function () {
     setPromptStatus("Write a short description first, e.g. \"a 2027 ocean calendar set called 'Blue Year', coral palette\".", "err");
     return;
   }
+  /* Layer 1 — the local parser always runs first and always wins. */
+  var d = parsePrompt(text);
+  applyDesign(d);
+  renderChips(d, null);
+  var nothingMatched = d.chips.length === 0;
+  if (!aiAssistCheck.checked) {
+    setPromptStatus(nothingMatched
+      ? "None of those words matched the design system — nothing was changed. Try words like ocean, gold, elegant, dark background…"
+      : "Done — designed from your exact words by the app itself (no AI involved). Same prompt, same design, every time. Dates are calculated by the app, so they stay exact.",
+      nothingMatched ? "err" : "ok");
+    return;
+  }
+  /* Layer 2 — optional AI assist for whatever the parser could not map. */
   var key = geminiKey() || saveTypedKey();
   if (!key) {
     refreshKeyRow();
-    setPromptStatus("No Gemini API key found. Paste your key in the field above — it is stored only in this browser.", "err");
+    setPromptStatus("Your prompt design above was applied. AI assist needs a Gemini key — paste it in the field above (stored only in this browser).", "warn");
     promptKeyInput.focus();
     return;
   }
   refreshKeyRow();
   promptGo.disabled = true;
-  setPromptStatus("Asking Gemini…", "");
+  setPromptStatus("Your words are applied — now asking Gemini for finishing touches…", "");
   geminiJSON(key, calendarInstruction(text)).then(function (p) {
-    applyPromptParams(p);
-    setPromptStatus("Done — the full 12-month set below was built from your prompt. The dates are always calculated by the app, so they stay exact.", "ok");
+    var applied = applyAIAssist(p, d.set);
+    var aiChips = [];
+    if (state.customPalette && applied.indexOf("palette colours") !== -1) {
+      aiChips.push({ label: "AI · Palette " + state.customPalette.accent.toUpperCase(), hex: state.customPalette.accent, ai: true });
+    }
+    if (applied.indexOf("font") !== -1 && state.fontStyle) {
+      aiChips.push({ label: "AI · Font · " + FONT_PAIRS[state.fontStyle].label, ai: true });
+    }
+    if (applied.indexOf("theme") !== -1) aiChips.push({ label: "AI · Theme · " + theme().name, ai: true });
+    if (applied.indexOf("title") !== -1) aiChips.push({ label: "AI · Title · “" + state.setTitle + "”", ai: true });
+    if (applied.indexOf("subtitle") !== -1) aiChips.push({ label: "AI · Subtitle · “" + state.setSubtitle + "”", ai: true });
+    renderChips(d, aiChips);
+    setPromptStatus(applied.length
+      ? "Done — your words set the design; AI assist added: " + applied.join(", ") + " (labelled AI above). Dates are calculated by the app, never by the AI."
+      : "Done — your words already covered everything; the AI had nothing to add.", "ok");
   }).catch(function (err) {
-    setPromptStatus(promptError(err), "err");
+    setPromptStatus("AI assist failed — " + promptError(err) + " Your prompt design above was kept.", "warn");
   }).then(function () { promptGo.disabled = false; });
 });
 refreshKeyRow();
@@ -1427,8 +1815,15 @@ window.CAL = {
   buildSetZip: buildSetZip,
   svgToRaster: svgToRaster,
   applyPromptParams: applyPromptParams,
+  applyAIAssist: applyAIAssist,
+  parsePrompt: parsePrompt,
+  applyDesign: applyDesign,
+  shade: shade,
+  FONTS: FONTS,
+  FONT_PAIRS: FONT_PAIRS,
   getState: function () { return state; },
-  THEME_ORDER: THEME_ORDER
+  THEME_ORDER: THEME_ORDER,
+  THEMES: THEMES
 };
 
 /* ================= Init ================= */
