@@ -426,9 +426,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           <label for="aiAssist">AI assist for mood phrases <span class="hint" style="display:block">Optional: Gemini suggests palette colours and a font for phrases the app cannot map itself (like “sunset beach vibe”). Its suggestions are checked and fitted into the design system before use, and labelled “AI” below. Dates are never taken from the AI.</span></label>
         </div>
         <div id="promptKeyRow" hidden>
-          <label class="flabel" for="promptKey">Your Gemini API key — only for the optional AI assist (stored only in this browser)</label>
-          <input type="password" id="promptKey" placeholder="Paste your Gemini API key" autocomplete="off" />
-          <div class="hint">Get a free key at aistudio.google.com → “Get API key”. The key is kept in this browser and used only to call Google. Plain prompts work fully without it.</div>
+          <div class="hint">API key is set once in Jasim Studio.</div>
         </div>
         <div class="prompt-status" id="promptStatus" role="status"></div>
       </section>
@@ -1822,7 +1820,7 @@ segWire($("weekSun"), $("weekMon"),
 var GEMINI_MODEL = "gemini-3.1-flash-lite";
 var promptText = $("promptText"), promptGo = $("promptGo"),
     promptStatus = $("promptStatus"), promptKeyRow = $("promptKeyRow"),
-    promptKeyInput = $("promptKey"), promptChips = $("promptChips"),
+    promptChips = $("promptChips"),
     promptUnknown = $("promptUnknown"), aiAssistRow = $("aiAssistRow"),
     aiAssistCheck = $("aiAssist");
 
@@ -1841,14 +1839,7 @@ function refreshKeyRow() {
   aiAssistRow.hidden = !has;   // AI assist exists only when a key is present
   return has;
 }
-function saveTypedKey() {
-  var v = promptKeyInput.value.trim();
-  if (v) { try { localStorage.setItem("calendar_gemini_key", v); } catch (e) {} }
-  return v;
-}
-promptKeyInput.addEventListener("change", function () {
-  if (saveTypedKey()) { refreshKeyRow(); setPromptStatus("Key saved in this browser.", "ok"); }
-});
+function saveTypedKey() { return ""; }
 function setPromptStatus(msg, kind) {
   promptStatus.textContent = msg;
   promptStatus.className = "prompt-status" + (kind ? " " + kind : "");
@@ -2375,8 +2366,7 @@ promptGo.addEventListener("click", function () {
   var key = geminiKey() || saveTypedKey();
   if (!key) {
     refreshKeyRow();
-    setPromptStatus("Your prompt design above was applied. AI assist needs a Gemini key — paste it in the field above (stored only in this browser).", "warn");
-    promptKeyInput.focus();
+    setPromptStatus("Your prompt design above was applied. AI assist needs a Gemini key — API key is set once in Jasim Studio.", "warn");
     return;
   }
   refreshKeyRow();
